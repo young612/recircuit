@@ -14,7 +14,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 
 export type PartKind =
   | "screen" | "battery" | "board" | "camera" | "speaker" | "mic" | "motor" | "fan" | "switch"
-  | "cable" | "port" | "wheel" | "shell-dome" | "shell" | "frame" | "antenna" | "capacitor"
+  | "cable" | "port" | "wheel" | "shell-dome" | "shell-base" | "shell" | "frame" | "antenna" | "capacitor"
   | "heatsink" | "keys" | "lens" | "generic";
 
 const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
@@ -29,10 +29,10 @@ export function kindOf(name: string, material: string, bodyShape: string): PartK
   if (has(n, "camera", "webcam")) return "camera";
   if (has(n, "lens", "prism", "optical sensor", "optical")) return "lens";
   if (has(n, "speaker", "earpiece", "buzzer", "driver")) return "speaker";
+  if (has(n, "switch", "button", "trigger")) return "switch";
   if (has(n, "microphone", "mic")) return "mic";
   if (has(n, "fan", "blower")) return "fan";
   if (has(n, "motor", "vibrat", "haptic")) return "motor";
-  if (has(n, "switch", "button", "trigger")) return "switch";
   if (has(n, "keyboard", "keycap", "keys", "keypad")) return "keys";
   if (has(n, "port", "connector", "jack", "socket", "usb-c", "usb c", "charging")) return "port";
   if (has(n, "antenna", "coil", "nfc")) return "antenna";
@@ -40,8 +40,10 @@ export function kindOf(name: string, material: string, bodyShape: string): PartK
   if (has(n, "heatsink", "heat sink", "cooler")) return "heatsink";
   if (has(n, "board", "pcb", "motherboard", "logic", "controller", "chip", "processor", "module")) return "board";
   if (has(n, "frame", "chassis", "bracket", "midframe", "mid-frame")) return "frame";
+  if (has(n, "magnet")) return "generic"; // "lid magnets" are magnets, not a lid
   if (has(n, "shell", "housing", "case", "casing", "cover", "enclosure", "body", "lid", "base", "bezel")) {
-    return bodyShape === "rounded" && !has(n, "base", "bottom") ? "shell-dome" : "shell";
+    if (bodyShape === "rounded") return has(n, "base", "bottom") ? "shell-base" : "shell-dome";
+    return "shell";
   }
   if (has(m, "pcb", "fr4")) return "board";
   return "generic";
@@ -110,20 +112,20 @@ function canvasTex(key: string, size: number, paint: (g: CanvasRenderingContext2
 }
 
 /** Fine grain for plastic and a directional brush for metal (bump maps, linear). */
-const grainTex = () => canvasTex("grain", 256, (g, s) => {
+export const grainTex = () => canvasTex("grain", 256, (g, s) => {
   const img = g.createImageData(s, s);
   const r = rng(11);
   for (let i = 0; i < img.data.length; i += 4) { const v = 118 + r() * 20; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
   g.putImageData(img, 0, 0);
 }, { repeat: 6, color: false });
 
-const brushTex = () => canvasTex("brush", 256, (g, s) => {
+export const brushTex = () => canvasTex("brush", 256, (g, s) => {
   g.fillStyle = "#808080"; g.fillRect(0, 0, s, s);
   const r = rng(5);
   for (let i = 0; i < 900; i++) { const y = r() * s; g.strokeStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},.06)`; g.beginPath(); g.moveTo(0, y); g.lineTo(s, y + r() * 2); g.stroke(); }
 }, { repeat: 2, color: false });
 
-const pcbTex = () => canvasTex("pcb", 1024, (g, s) => {
+export const pcbTex = () => canvasTex("pcb", 1024, (g, s) => {
   g.fillStyle = "#0e1a13"; g.fillRect(0, 0, s, s);
   const r = rng(7);
   // ground pour
@@ -158,7 +160,7 @@ const pcbTex = () => canvasTex("pcb", 1024, (g, s) => {
   g.font = `600 22px Inter, system-ui, sans-serif`; g.fillText("REV 2.1", s * 0.06, s * 0.95);
 });
 
-const screenTex = () => canvasTex("screen", 512, (g, s) => {
+export const screenTex = () => canvasTex("screen", 512, (g, s) => {
   const grd = g.createLinearGradient(0, 0, s, s);
   grd.addColorStop(0, "#161b26"); grd.addColorStop(0.55, "#06070a"); grd.addColorStop(1, "#0d1018");
   g.fillStyle = grd; g.fillRect(0, 0, s, s);
@@ -167,13 +169,13 @@ const screenTex = () => canvasTex("screen", 512, (g, s) => {
   g.fillStyle = glare; g.beginPath(); g.moveTo(0, 0); g.lineTo(s * 0.55, 0); g.lineTo(0, s * 0.8); g.fill();
 });
 
-const grilleTex = () => canvasTex("grille", 256, (g, s) => {
+export const grilleTex = () => canvasTex("grille", 256, (g, s) => {
   g.fillStyle = "#2b2b31"; g.fillRect(0, 0, s, s);
   g.fillStyle = "#08080a";
   for (let y = 6; y < s; y += 12) for (let x = (y / 12) % 2 ? 12 : 6; x < s; x += 12) { g.beginPath(); g.arc(x, y, 3.4, 0, Math.PI * 2); g.fill(); }
 });
 
-const batteryTex = () => canvasTex("battery", 1024, (g, s) => {
+export const batteryTex = () => canvasTex("battery", 1024, (g, s) => {
   const grd = g.createLinearGradient(0, 0, s, s);
   grd.addColorStop(0, "#a9aab2"); grd.addColorStop(1, "#8c8d95");
   g.fillStyle = grd; g.fillRect(0, 0, s, s);
@@ -198,7 +200,7 @@ const chipTex = (label: string) => canvasTex(`chip-${label}`, 256, (g, s) => {
 
 /* ---------- materials ---------- */
 
-const metal = (color = "#8d8e96", rough = 0.3) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: rough, anisotropy: 0.7, bumpMap: brushTex(), bumpScale: 0.6 });
+const metal = (color = "#80828a", rough = 0.36) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: rough, anisotropy: 0.7, bumpMap: brushTex(), bumpScale: 0.6 });
 const gold = () => new THREE.MeshStandardMaterial({ color: "#d4a94e", metalness: 1, roughness: 0.22 });
 const copper = () => new THREE.MeshStandardMaterial({ color: "#c97a48", metalness: 1, roughness: 0.28 });
 const tin = () => new THREE.MeshStandardMaterial({ color: "#cfd0d6", metalness: 1, roughness: 0.25 });
@@ -453,6 +455,26 @@ const builders: Record<PartKind, Build> = {
     const m = mat.clone(); m.side = THREE.DoubleSide;
     const seam = M(new THREE.TorusGeometry(0.5, 0.004, 8, 96).scale(u, v, 1), new THREE.MeshBasicMaterial({ color: "#0a0a0c" })); seam.position.z = -t / 2;
     return [M(g, m), seam];
+  },
+  "shell-base": (u, v, t, mat) => {
+    // the flat underside of a rounded device: a superellipse plate with glide feet, not a rectangle
+    const s = new THREE.Shape();
+    const N = 96, e = 2.6;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      const y = (v / 2) * Math.sign(sn) * Math.abs(sn) ** (2 / e);
+      const taper = 0.84 + 0.16 * Math.min(1, Math.max(0, (y / v + 0.5) * 1.4));
+      const x = (u / 2) * taper * Math.sign(c) * Math.abs(c) ** (2 / e);
+      if (i === 0) s.moveTo(x, y); else s.lineTo(x, y);
+    }
+    const bev = Math.min(t * 0.3, u * 0.02);
+    const depth = Math.max(0.005, t - bev * 2);
+    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 4 });
+    g.translate(0, 0, -depth / 2);
+    g.computeVertexNormals();
+    const ptfe = new THREE.MeshStandardMaterial({ color: "#d8d5cc", roughness: 0.45 });
+    const feet = [-0.4, 0.4].map((fy) => { const f = M(pillow(u * 0.42, v * 0.04, t * 0.2), ptfe); f.position.set(0, fy * v, -t / 2 - t * 0.05); return f; });
+    return [M(g, mat), ...feet];
   },
   shell: (u, v, t, mat) => {
     const out: THREE.Object3D[] = [M(roundedPlate(u, v, t, corner(u, v)), mat)];

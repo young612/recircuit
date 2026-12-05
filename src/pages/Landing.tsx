@@ -2,7 +2,21 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircuitBg } from "../components/CircuitBg";
 import { DropoffMap } from "../components/DropoffMap";
 import { HeroScene, type HeroDevice } from "../components/HeroScene";
-import { Button, DotOrb, Logo, Segmented } from "../components/ui";
+import { Button, Logo, Segmented } from "../components/ui";
+import { Route } from "../landing/Route";
+import { Sorter } from "../landing/Sorter";
+import { DROPOFFS } from "../data";
+import { fitText } from "../lib/scroll";
+
+/** In-page links scroll here rather than touching the hash router. */
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const jumpLink = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); jump(id); };
+
+function Wordmark() {
+  const el = useRef<HTMLSpanElement>(null);
+  useEffect(() => fitText(el.current!, 0.96), []);
+  return <span ref={el} className="wordmark" aria-hidden>ReCircuit</span>;
+}
 
 function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -84,7 +98,7 @@ function Story() {
               </p>
               <div className="fade-in mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "850ms" }}>
                 <Button size="lg" href="#/app/scan" arrow>Scan a device</Button>
-                <Button size="lg" variant="ghost" className="!bg-black/40 !text-white backdrop-blur-md hover:!bg-black/60" href="#city">Drop-off map</Button>
+                <Button size="lg" variant="ghost" className="!bg-black/40 !text-white backdrop-blur-md hover:!bg-black/60" onClick={() => jump("sort")}>See how it sorts</Button>
               </div>
               <div className="fade-in mt-14 hidden items-center gap-3 text-[13px] text-muted lg:flex" style={{ animationDelay: "1100ms" }}>
                 <span className="relative h-8 w-5 rounded-full border border-text/25"><span className="wheel-dot absolute left-1/2 top-1.5 h-1.5 w-1 -translate-x-1/2 rounded-full bg-cu" /></span>
@@ -127,12 +141,6 @@ function Story() {
   );
 }
 
-const LEGEND = [
-  { color: "#4ade80", t: "Reuse", d: "Parts that still work as-is: screens, cameras, speakers, switches, motors, cables." },
-  { color: "#f0743e", t: "Recycle", d: "No practical reuse, but full of copper, gold and aluminium. A certified e-waste drop-off recovers them." },
-  { color: "#facc15", t: "Hazardous", d: "Batteries and similar parts that must never go in the garbage. The Halton depot takes them." },
-];
-
 export function Landing() {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -153,8 +161,9 @@ export function Landing() {
         <div className="mx-auto flex items-center justify-between gap-3 px-[clamp(16px,4vw,32px)] py-3">
           <Logo />
           <nav className="flex items-center gap-1 rounded-full p-1 text-[14px] font-medium">
-            <a href="#how" className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">How it sorts</a>
-            <a href="#city" className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">Drop-offs</a>
+            <a href="#sort" onClick={jumpLink("sort")} className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">How it sorts</a>
+            <a href="#route" onClick={jumpLink("route")} className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">Where it goes</a>
+            <a href="#city" onClick={jumpLink("city")} className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">Drop-offs</a>
             <Button size="sm" href="#/app/scan" arrow className="ml-1">Open the app</Button>
           </nav>
         </div>
@@ -163,29 +172,18 @@ export function Landing() {
       <main className="relative z-10">
         <Story />
 
-        <section id="how" className="mx-auto flex max-w-[1180px] flex-col items-center gap-14 px-6 pt-28 text-center">
-          <Reveal>
-            <h2 className="mx-auto max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]">Every part gets a colour. <span className="text-muted">Each one says what's next.</span></h2>
-          </Reveal>
-          <div className="grid w-full gap-3 text-left md:grid-cols-3">
-            {LEGEND.map((l, i) => (
-              <Reveal key={l.t} delay={i * 100} className="h-full">
-                <div className="h-full rounded-[22px] bg-raise p-7">
-                  <span className="block h-3 w-3 rounded-full" style={{ background: l.color, boxShadow: `0 0 18px ${l.color}` }} />
-                  <div className="mt-6 text-[34px] font-semibold leading-none tracking-[-0.035em]" style={{ color: l.color }}>{l.t}</div>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted">{l.d}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </section>
+        <Sorter />
+        <Route />
 
         <section id="city" className="pt-28">
           <div className="mx-auto max-w-[1180px] px-6">
             <Reveal>
               <div className="flex flex-wrap items-end justify-between gap-6">
-                <h2 className="max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]">Whatever's left, <span className="text-muted">drop it off right.</span></h2>
-                <p className="max-w-sm text-[15px] text-muted">Real electronics drop-offs around Oakville, from the official Recycle My Electronics finder and Halton Region. Click a pin for hours and directions.</p>
+                <div>
+                  <span className="eyebrow">Drop-offs</span>
+                  <h2 className="mt-3 max-w-[16ch] text-[clamp(28px,4.2vw,48px)] font-semibold leading-[1.06] tracking-[-0.035em]">Find the one <span className="text-muted">nearest you.</span></h2>
+                </div>
+                <p className="max-w-sm text-[15px] text-muted">{DROPOFFS.length} real electronics drop-offs around Oakville, Burlington and Milton, from the official Recycle My Electronics finder and Halton Region. Click a pin for hours and directions.</p>
               </div>
             </Reveal>
           </div>
@@ -194,20 +192,27 @@ export function Landing() {
           </Reveal>
         </section>
 
-        <section className="relative overflow-hidden pb-8 pt-32">
-                    <Reveal className="relative mx-auto max-w-[1280px] px-6 text-center">
-            <div className="mb-10 flex justify-center"><span className="rounded-[28px] bg-raise px-[26px] py-[34px] shadow-[0_0_0_1px_#333,0_20px_60px_rgb(0_0_0/.25)]"><DotOrb big /></span></div>
-            <h2 className="mx-auto max-w-[18ch] text-[clamp(34px,5vw,56px)] font-semibold leading-[1.05] tracking-[-0.04em]">Got a drawer of old electronics? <span className="text-muted">Show us one.</span></h2>
-            <p className="mx-auto mt-5 max-w-md text-[17px] text-[#d4d4d8]">In under a minute you'll know what's inside and where every part should go.</p>
-            <div className="mt-9 flex justify-center gap-3">
-              <Button size="lg" href="#/app/scan" arrow>Scan a device</Button>
-              <Button size="lg" variant="secondary" href="#/app/place">See drop-off locations</Button>
+        <section className="relative overflow-hidden pt-36">
+          <Reveal className="relative mx-auto max-w-[1180px] px-6">
+            <div className="grid items-end gap-8 md:grid-cols-[minmax(0,1fr)_auto]">
+              <div>
+                <span className="eyebrow">Your turn</span>
+                <h2 className="mt-3 max-w-[18ch] text-[clamp(34px,5vw,60px)] font-semibold leading-[1.03] tracking-[-0.04em]">Got a drawer of old electronics? <span className="text-muted">Show us one.</span></h2>
+                <p className="mt-5 max-w-md text-[17px] text-[#d4d4d8]">In under a minute you'll know what's inside and where every part should go.</p>
+              </div>
+              <div className="flex flex-wrap gap-3 md:justify-end">
+                <Button size="lg" href="#/app/scan" arrow>Scan a device</Button>
+                <Button size="lg" variant="secondary" href="#/app/guide">Try a sample teardown</Button>
+              </div>
             </div>
           </Reveal>
+          <div className="mx-auto mt-20 max-w-[1280px] overflow-hidden px-4 text-center md:mt-28" style={{ maskImage: "linear-gradient(180deg,#000 55%,transparent)" }}>
+            <Wordmark />
+          </div>
         </section>
       </main>
 
-      <footer className="relative z-10 mx-auto mt-24 flex max-w-[1180px] flex-wrap justify-between gap-x-6 gap-y-2 border-t border-raise px-6 pb-10 pt-7 text-[12.5px] text-muted">
+      <footer className="relative z-10 mx-auto flex max-w-[1180px] flex-wrap justify-between gap-x-6 gap-y-2 border-t border-raise px-6 pb-10 pt-7 text-[12.5px] text-muted">
         <p className="m-0">ReCircuit · built in one day at Hack the Ridge 2026. Parts come from Gemini and are estimates; suggested uses and sample requests are labelled as such.</p>
         <p className="m-0">Drop-offs: Recycle My Electronics, Halton Region · map © OpenStreetMap</p>
       </footer>

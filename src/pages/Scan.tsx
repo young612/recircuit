@@ -94,7 +94,7 @@ export function Scan() {
     r.readAsDataURL(f);
   };
 
-  const useSample = (d: "phone" | "mouse") => {
+  const useSample = (d: keyof typeof SAMPLE_TEARDOWNS) => {
     stopCam();
     setErr(null); setSel(null); setPhoto(null);
     setTeardown(SAMPLE_TEARDOWNS[d]);
@@ -261,10 +261,10 @@ export function Scan() {
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
               No device handy? Try
-              {(["phone", "mouse"] as const).map((d) => (
+              {(["phone", "mouse", "laptop", "case"] as const).map((d) => (
                 <button key={d} type="button" onClick={() => useSample(d)} disabled={busy}
                   className="inline-flex items-center gap-1.5 rounded-full bg-shell px-2.5 py-1 text-[#d4d4d8] hover:bg-line hover:text-text disabled:opacity-45">
-                  <Icon name={d} className="h-3 w-3" />{d === "phone" ? "old phone" : "wired mouse"}
+                  <Icon name={d} className="h-3 w-3" />{{ phone: "old phone", mouse: "wired mouse", laptop: "laptop", case: "earbud case" }[d]}
                 </button>
               ))}
             </div>
