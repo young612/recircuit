@@ -80,7 +80,7 @@ export function CircuitBg({ className = "" }: { className?: string }) {
 
     const setup = () => {
       const r = cv.getBoundingClientRect();
-      w = r.width; h = r.height; dpr = Math.min(2, window.devicePixelRatio);
+      w = r.width; h = r.height; dpr = 1;
       cv.width = w * dpr; cv.height = h * dpr;
       traces = makeTraces(w, h);
       lens = traces.map(lengths);
@@ -90,7 +90,11 @@ export function CircuitBg({ className = "" }: { className?: string }) {
     };
 
     let last = performance.now();
+    let skip = false;
     const frame = (now: number) => {
+      skip = !skip;
+      if (skip) { raf = requestAnimationFrame(frame); return; } // every other frame is plenty for a background
+      if (!dim.width || !dim.height) { raf = requestAnimationFrame(frame); return; } // hidden or zero-size: nothing to draw
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       mouse.x += (mouse.tx - mouse.x) * 0.12;

@@ -77,7 +77,7 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
   useEffect(() => {
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -167,8 +167,10 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
     const onMove = (e: PointerEvent) => { pointer.tx = (e.clientX / window.innerWidth) * 2 - 1; pointer.ty = (e.clientY / window.innerHeight) * 2 - 1; };
     window.addEventListener("pointermove", onMove);
 
+    let lw = 1, lhgt = 1; // label layer size, read on resize only (reading it every frame forces layout)
     const size = () => {
       const w = el.clientWidth, h = el.clientHeight;
+      lw = lh.clientWidth; lhgt = lh.clientHeight;
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -182,8 +184,16 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
     let raf = 0;
     const tmp = new THREE.Vector3();
     const clock = new THREE.Clock();
+    // only draw while the hero is on screen and the tab is visible
+    let onScreen = true;
+    const io = new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; if (onScreen && !raf) raf = requestAnimationFrame(loop); });
+    io.observe(el);
+    const onVis = () => { if (!document.hidden && onScreen && !raf) raf = requestAnimationFrame(loop); };
+    document.addEventListener("visibilitychange", onVis);
 
     const loop = () => {
+      raf = 0;
+      if (!onScreen || document.hidden) return; // resumes from the observers above
       const t = clock.getElapsedTime();
       smooth += (progress.current - smooth) * 0.1;
       const p = smooth;
@@ -193,7 +203,7 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
       const explode = sstep(0.16, 0.4, p) * (1 - sstep(0.68, 0.86, p));
       const testT = (p - 0.42) / 0.24;
       const built = sstep(0.72, 0.92, p);
-      const cw = lh.clientWidth, ch = lh.clientHeight;
+      const cw = lw, ch = lhgt;
       // pull back while the device is open so every part stays in frame
       camera.position.z = 46 + explode * (devRef.current === "phone" ? 13 : 9);
 
@@ -244,6 +254,8 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
       dead = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
       for (const rig of Object.values(rigs)) rig?.parts.forEach((p) => p.el?.remove());
       screenTex.dispose();

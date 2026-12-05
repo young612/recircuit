@@ -25,10 +25,14 @@ export interface Teardown {
   summary: string;
   body_shape: "slab" | "box" | "rounded" | "cylinder";
   size: { w: number; h: number; d: number }; // mm
+  outline: number[]; // body width along its length, 9 stations, 0..1 (see body3d.ts)
+  profile: number[]; // body height along its length, 9 stations, 0..1
   safety: string;
   parts: TPart[];
   source: "gemini" | "sample";
   model?: string;
+  /** where the real 3D mesh from Modly is kept (IndexedDB), if one was made */
+  meshKey?: string;
 }
 
 export const FATE: Record<Fate, { label: string; color: string; hint: string }> = {
@@ -42,6 +46,14 @@ const clamp = (v: unknown, lo: number, hi: number, def: number) => {
   return Math.min(hi, Math.max(lo, n));
 };
 const str = (v: unknown, def = "") => (typeof v === "string" ? v.trim() : def);
+
+/** 9 silhouette stations in 0..1, or [] to use the default shape for the body style. */
+function stations(v: unknown): number[] {
+  if (!Array.isArray(v) || v.length < 3) return [];
+  const nums = v.slice(0, 15).map((x) => (typeof x === "number" && isFinite(x) ? Math.min(1, Math.max(0.05, x)) : 1));
+  const max = Math.max(...nums);
+  return max > 0 ? nums.map((x) => x / max) : [];
+}
 
 /** Gemini output is close to the schema but never trusted blindly: clamp numbers, default strings. */
 export function normalize(raw: unknown, source: Teardown["source"], model?: string): Teardown {
@@ -57,6 +69,8 @@ export function normalize(raw: unknown, source: Teardown["source"], model?: stri
     summary: str(r.summary),
     body_shape: ["slab", "box", "rounded", "cylinder"].includes(shape) ? shape : "box",
     size: { w: clamp(r.size_w_mm, 10, 2000, 120), h: clamp(r.size_h_mm, 5, 2000, 60), d: clamp(r.size_d_mm, 3, 2000, 40) },
+    outline: stations(r.outline),
+    profile: stations(r.profile),
     safety: str(r.safety),
     source,
     model,
@@ -133,6 +147,8 @@ export const SAMPLE_TEARDOWNS: Record<"phone" | "mouse" | "laptop" | "case", Tea
     is_electronic: true, name: "Wired USB mouse", model_guess: "Generic optical, two buttons + wheel", category: "Computer accessory", confidence: 0.95,
     summary: "A simple USB mouse: a shell, one controller board that already speaks USB, a scroll wheel encoder and an optical sensor.",
     body_shape: "rounded", size_w_mm: 62, size_h_mm: 38, size_d_mm: 115,
+    outline: [0.72, 0.9, 0.98, 1, 1, 0.97, 0.9, 0.78, 0.6],
+    profile: [0.5, 0.78, 0.94, 1, 0.97, 0.88, 0.74, 0.58, 0.42],
     safety: "No battery. Safe to open with a small screwdriver.",
     parts: [
       { name: "Scroll wheel and encoder", where: "visible", fate: "reuse", material: "Rubber, plastic, metal contacts", shape: "cylinder", x: 0, y: 0.35, z: 0.22, w: 0.12, h: 0.28, d: 0.2, why: "Already sends clean scroll steps over USB.", reuse_idea: "Map dial for a library exhibit", test: "Scroll five clicks on a test page." },

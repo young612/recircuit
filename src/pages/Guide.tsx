@@ -4,6 +4,7 @@ import { PartsModel3D } from "../components/PartsModel3D";
 import { Button, DotOrb, Icon } from "../components/ui";
 import { deviceKey, fetchGuide, type Guide as GuideT } from "../guide";
 import { useStore } from "../store";
+import { useDeviceMesh } from "../mesh";
 import { FATE, type Fate, type Teardown } from "../teardown";
 
 /*
@@ -38,6 +39,7 @@ function useWide() {
 export function Guide() {
   const { s, setGuide } = useStore();
   const td = s.teardown;
+  const { mesh } = useDeviceMesh(td?.meshKey);
   const g = td && s.guide && s.guide.forDevice === deviceKey(td) ? s.guide : null;
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -111,7 +113,7 @@ export function Guide() {
         <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
         {g && !loading && (
           <div className="absolute inset-0">
-            <PartsModel3D shiftX={wide ? 0.2 : 0} teardown={td} explode={done ? 0.6 : 0} selected={null} show={ALL} focusIds={focusIds} removedIds={removedIds} onPick={() => {}} />
+            <PartsModel3D shiftX={wide ? 0.2 : 0} teardown={td} mesh={mesh} explode={done ? 0.6 : 0} selected={null} show={ALL} focusIds={focusIds} removedIds={removedIds} onPick={() => {}} />
           </div>
         )}
 

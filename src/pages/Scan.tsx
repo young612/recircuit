@@ -5,6 +5,7 @@ import { HandDock } from "../hands/HandDock";
 import { Button, Icon, Segmented } from "../components/ui";
 import { openCamera, stopStream } from "../camera";
 import { useStore } from "../store";
+import { startMesh, useDeviceMesh } from "../mesh";
 import { analyzePhoto, FATE, SAMPLE_TEARDOWNS, TeardownError, type Fate } from "../teardown";
 
 type Stage = "empty" | "camera" | "analyzing" | "result";
@@ -25,6 +26,7 @@ export function Scan() {
   const [over, setOver] = useState(false); // a file is being dragged over the viewer
   const fileInput = useRef<HTMLInputElement>(null);
   const td = s.teardown;
+  const { state: meshState, mesh } = useDeviceMesh(td?.meshKey);
 
   // seconds counter while Gemini works (busy models can take 30s+)
   useEffect(() => {
@@ -66,7 +68,9 @@ export function Scan() {
         setStage(td ? "result" : "empty");
         return;
       }
+      t.meshKey = `m${Date.now()}`;
       setTeardown(t);
+      void startMesh(t.meshKey, dataUrl); // the real 3D shape, from Modly; the estimate shows until it's ready
       setView("model");
       setStage("result");
     } catch (e) {
@@ -133,7 +137,7 @@ export function Scan() {
             <h1 className="mt-8 max-w-xl text-[clamp(34px,4.6vw,52px)] font-semibold leading-[1.04] tracking-[-0.04em]">
               Show us anything with a circuit in it. <span className="text-muted">We'll take it apart.</span>
             </h1>
-            <p className="mt-4 max-w-md text-[16px] leading-relaxed text-[#d4d4d8]">A phone, a mouse, a router, a remote. Whole device in frame, good light. Or drop a photo anywhere here.</p>
+            <p className="mt-4 max-w-md text-[16px] leading-relaxed text-[#d4d4d8]">Any electronic device works: laptops, chargers, speakers, keyboards, cameras, toys, anything with a circuit. Whole device in frame, good light. Or drop a photo anywhere here.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-2.5">
               <Button size="lg" onClick={startCam} arrow><Icon name="camera" />Use camera</Button>
               <Button size="lg" variant="secondary" onClick={() => fileInput.current?.click()}><Icon name="upload" />Upload a photo</Button>
@@ -176,7 +180,23 @@ export function Scan() {
           <>
             {view === "photo" && photo
               ? <img src={photo} alt="Your device" className="absolute inset-0 h-full w-full object-contain p-10" />
-              : <div className="absolute inset-0"><PartsModel3D teardown={td} explode={explode} selected={sel} show={show} coded={coded} onPick={setSel} controlsRef={modelControls} /></div>}
+              : <div className="absolute inset-0"><PartsModel3D teardown={td} mesh={mesh} explode={explode} selected={sel} show={show} coded={coded} onPick={setSel} controlsRef={modelControls} /></div>}
+
+            {/* real-mesh status, bottom centre of the stage */}
+            {view === "model" && meshState && meshState.status !== "done" && (
+              <div className="glass absolute bottom-[88px] left-1/2 flex -translate-x-1/2 items-center gap-2.5 !rounded-full px-4 py-2 text-[13px]" title={meshState.message}>
+                {meshState.status === "queued" || meshState.status === "running" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-cu border-t-transparent" />
+                    Building the real 3D shape <span className="font-mono text-muted">{Math.round(meshState.progress * 100)}%</span>
+                  </>
+                ) : meshState.status === "off" ? (
+                  <span className="text-muted">Estimated shape · open Modly for a real 3D mesh</span>
+                ) : (
+                  <span className="text-muted">Estimated shape · {meshState.message?.slice(0, 80) ?? "mesh failed"}</span>
+                )}
+              </div>
+            )}
 
             {/* KPI glass, top left: like Plume's "1 plume today" card */}
             <div className="glass absolute left-[18px] top-[18px] flex w-[300px] max-w-[calc(100%-36px)] flex-col gap-2 px-[18px] py-4">
@@ -260,7 +280,7 @@ export function Scan() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
-              No device handy? Try
+              No device handy? Try a sample:
               {(["phone", "mouse", "laptop", "case"] as const).map((d) => (
                 <button key={d} type="button" onClick={() => useSample(d)} disabled={busy}
                   className="inline-flex items-center gap-1.5 rounded-full bg-shell px-2.5 py-1 text-[#d4d4d8] hover:bg-line hover:text-text disabled:opacity-45">

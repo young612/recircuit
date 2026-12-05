@@ -15,37 +15,50 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 export type PartKind =
   | "screen" | "battery" | "board" | "camera" | "speaker" | "mic" | "motor" | "fan" | "switch"
   | "cable" | "port" | "wheel" | "shell-dome" | "shell-base" | "shell" | "frame" | "antenna" | "capacitor"
-  | "heatsink" | "keys" | "lens" | "generic";
+  | "heatsink" | "keys" | "lens" | "stick" | "dpad" | "buttons" | "generic";
 
 const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
 
 export function kindOf(name: string, material: string, bodyShape: string): PartKind {
   const n = name.toLowerCase();
   const m = material.toLowerCase();
+  // whole-word matching: "microswitch" is not a "mic", "support" is not a "port", "LED driver" is not a speaker
+  const w = (...words: string[]) => words.some((x) => new RegExp(`(^|[^a-z])${x.replace(/[-]/g, "\-")}(s|es)?([^a-z]|$)`).test(n));
   if (has(n, "battery", "cell pack")) return "battery";
   if (has(n, "display", "screen", "lcd", "oled", "touch glass", "touchscreen", "monitor panel")) return "screen";
-  if (has(n, "cable", "cord", "wire", "lead")) return "cable";
-  if (has(n, "wheel", "encoder", "knob", "dial")) return "wheel";
-  if (has(n, "camera", "webcam")) return "camera";
-  if (has(n, "lens", "prism", "optical sensor", "optical")) return "lens";
-  if (has(n, "speaker", "earpiece", "buzzer", "driver")) return "speaker";
-  if (has(n, "switch", "button", "trigger")) return "switch";
-  if (has(n, "microphone", "mic")) return "mic";
-  if (has(n, "fan", "blower")) return "fan";
-  if (has(n, "motor", "vibrat", "haptic")) return "motor";
-  if (has(n, "keyboard", "keycap", "keys", "keypad")) return "keys";
-  if (has(n, "port", "connector", "jack", "socket", "usb-c", "usb c", "charging")) return "port";
-  if (has(n, "antenna", "coil", "nfc")) return "antenna";
-  if (has(n, "capacitor")) return "capacitor";
-  if (has(n, "heatsink", "heat sink", "cooler")) return "heatsink";
-  if (has(n, "board", "pcb", "motherboard", "logic", "controller", "chip", "processor", "module")) return "board";
-  if (has(n, "frame", "chassis", "bracket", "midframe", "mid-frame")) return "frame";
-  if (has(n, "magnet")) return "generic"; // "lid magnets" are magnets, not a lid
-  if (has(n, "shell", "housing", "case", "casing", "cover", "enclosure", "body", "lid", "base", "bezel")) {
-    if (bodyShape === "rounded") return has(n, "base", "bottom") ? "shell-base" : "shell-dome";
-    return "shell";
+  if (has(n, "microswitch", "micro switch", "micro-switch", "tact switch", "tactile switch")) return "switch";
+
+  // the outer body: housings, covers and plates named by where they sit
+  const component = w("switch", "button", "lens", "port", "speaker", "camera", "fan", "wheel", "key", "keycap", "connector", "sensor", "screw", "magnet");
+  const outer = w("shell", "housing", "casing", "case", "enclosure", "lid", "bezel", "back cover", "battery cover", "faceplate", "face plate") ||
+    (w("top", "bottom", "base", "upper", "lower", "rear", "back", "front", "under", "outer", "left", "right") && w("cover", "plate", "chassis", "panel", "frame", "body", "half", "shell", "housing"));
+  if (outer && !component) {
+    if (bodyShape !== "rounded") return "shell";
+    return w("base", "bottom", "lower", "under", "rear", "back") ? "shell-base" : "shell-dome";
   }
-  if (has(m, "pcb", "fr4")) return "board";
+
+  if (w("cable", "cord", "wire", "wiring", "lead")) return "cable";
+  if (w("wheel", "encoder", "knob", "dial", "scroll")) return "wheel";
+  if (w("camera", "webcam")) return "camera";
+  if (w("lens", "prism", "optical", "optical sensor")) return "lens";
+  if (w("speaker", "earpiece", "buzzer", "transducer", "tweeter", "woofer") || (w("driver") && w("audio", "speaker", "sound"))) return "speaker";
+  if (w("microphone", "mic")) return "mic";
+  if (w("fan", "blower")) return "fan";
+  if (w("motor", "vibration", "vibrator", "haptic", "rumble")) return "motor";
+  // controls on remotes / controllers / gamepads
+  if (w("thumbstick", "joystick", "analog stick", "analogue stick", "analog")) return "stick";
+  if (w("d-pad", "dpad", "directional pad", "direction pad", "directional button")) return "dpad";
+  if (w("abxy", "face button", "action button") || (w("buttons", "keypad buttons") && !w("left", "right", "click", "mouse", "side", "volume", "power"))) return "buttons";
+  if (w("switch", "button", "trigger", "bumper")) return "switch";
+  if (w("keyboard", "keycap", "keys", "keypad", "key")) return "keys";
+  if (w("port", "connector", "jack", "socket", "usb-c", "usb c", "charging", "receptacle")) return "port";
+  if (w("antenna", "coil", "nfc")) return "antenna";
+  if (w("capacitor")) return "capacitor";
+  if (w("heatsink", "heat sink", "cooler", "heat spreader")) return "heatsink";
+  if (w("board", "pcb", "pcba", "motherboard", "logic", "controller", "chip", "processor", "module", "circuit", "ic", "microcontroller", "mcu")) return "board";
+  if (w("frame", "chassis", "bracket", "midframe", "mid-frame", "plate", "panel")) return "frame";
+  if (w("cover", "body", "base")) return bodyShape === "rounded" && !w("base", "bottom") ? "shell-dome" : "shell";
+  if (has(m, "pcb", "fr4", "fr-4")) return "board";
   return "generic";
 }
 
@@ -540,6 +553,50 @@ const builders: Record<PartKind, Build> = {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { mtx.makeTranslation(-u / 2 + (u / cols) * (c + 0.5), -v / 2 + (v / rows) * (r + 0.5), t * 0.15); inst.setMatrixAt(i++, mtx); }
     void mat;
     return [plate, inst];
+  },
+  stick: (u, v, t) => {
+    // a thumbstick: a domed boot, a stem and a cupped rubber cap with a grip ring
+    const r = Math.min(u, v) * 0.48;
+    const rubber = new THREE.MeshPhysicalMaterial({ color: "#1b1b1f", roughness: 0.85, bumpMap: grainTex(), bumpScale: 0.4 });
+    const boot = M(new THREE.SphereGeometry(r * 0.95, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.35), blackPlastic());
+    boot.position.z = -t * 0.45;
+    const stem = M(cyl(r * 0.28, t * 0.6), blackPlastic()); stem.position.z = -t * 0.05;
+    const cap = M(cyl(r * 0.78, t * 0.22, 48), rubber); cap.position.z = t * 0.35;
+    const rim = M(new THREE.TorusGeometry(r * 0.74, r * 0.07, 12, 48), rubber); rim.position.z = t * 0.47;
+    const dish = M(new THREE.SphereGeometry(r * 0.8, 40, 12, 0, Math.PI * 2, 0, 0.6).rotateX(-Math.PI / 2).scale(1, 1, 0.25), new THREE.MeshPhysicalMaterial({ color: "#232328", roughness: 0.75, side: THREE.DoubleSide }));
+    dish.position.z = t * 0.62;
+    return [boot, stem, cap, rim, dish];
+  },
+  dpad: (u, v, t) => {
+    // a cross-shaped directional pad on a shallow round well
+    const m = new THREE.MeshPhysicalMaterial({ color: "#2a2a30", roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+    const arm = Math.min(u, v);
+    const a = M(pillow(arm * 0.92, arm * 0.3, t * 0.6, arm * 0.06), m);
+    const b = M(pillow(arm * 0.3, arm * 0.92, t * 0.6, arm * 0.06), m);
+    const well = M(cyl(arm * 0.52, t * 0.15), new THREE.MeshStandardMaterial({ color: "#111114", roughness: 0.7 })); well.position.z = -t * 0.3;
+    const arrows = [0, 1, 2, 3].map((k) => {
+      const tri = M(new THREE.CircleGeometry(arm * 0.06, 3), new THREE.MeshBasicMaterial({ color: "#55555c" }));
+      const ang = (k * Math.PI) / 2;
+      tri.position.set(Math.cos(ang) * arm * 0.34, Math.sin(ang) * arm * 0.34, t * 0.31);
+      tri.rotation.z = ang;
+      return tri;
+    });
+    return [well, a, b, ...arrows];
+  },
+  buttons: (u, v, t) => {
+    // four round face buttons in a diamond (A / B / X / Y)
+    const r = Math.min(u, v) * 0.17;
+    const colors = ["#3f9a5a", "#c0453c", "#3b6fb5", "#cfb33f"];
+    const spots: [number, number][] = [[0, -0.3], [0.3, 0], [-0.3, 0], [0, 0.3]];
+    const out: THREE.Object3D[] = [];
+    spots.forEach(([x, y], i) => {
+      const cap = M(cyl(r, t * 0.55, 40), new THREE.MeshPhysicalMaterial({ color: colors[i], roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15, transmission: 0.1 }));
+      cap.position.set(x * u, y * v, t * 0.1);
+      const ring = M(new THREE.TorusGeometry(r * 1.08, r * 0.08, 10, 40), new THREE.MeshStandardMaterial({ color: "#121215", roughness: 0.6 }));
+      ring.position.set(x * u, y * v, -t * 0.12);
+      out.push(cap, ring);
+    });
+    return out;
   },
   generic: (u, v, t, mat) => [M(pillow(u, v, t, Math.min(u, v, t) * 0.25), mat)],
 };
