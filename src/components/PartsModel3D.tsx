@@ -215,7 +215,7 @@ export function PartsModel3D(props: Props) {
     const SURFACE_KINDS = ["wheel", "switch", "camera", "lens", "port", "mic", "stick", "dpad", "buttons"];
 
     // parts, modelled by type
-    type Item = { id: string; fate: Fate; group: THREE.Group; base: THREE.Vector3; offset: THREE.Vector3; label: HTMLDivElement; tinted: Tinted[]; outlines: Outlines };
+    type Item = { id: string; fate: Fate; group: THREE.Group; base: THREE.Vector3; offset: THREE.Vector3; label: HTMLDivElement; tinted: Tinted[]; outlines: Outlines; shell: "top" | "bottom" | null };
     const sockets: THREE.Mesh[] = []; // dark recesses where parts poke through the top shell
     const socketMat = new THREE.MeshBasicMaterial({ color: "#050506" });
     let topShellGroup: THREE.Group | null = null;
@@ -287,7 +287,7 @@ export function PartsModel3D(props: Props) {
           lp.y = top - sy * 0.35; // sits in the shell, top showing
           // a dark recess in the shell around it, so it reads as poking through a hole
           const sock = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, maxDim * 0.006, 40), socketMat);
-          sock.scale.set(Math.max(sx, maxDim * 0.02) * 1.3, 1, Math.max(sz, maxDim * 0.02) * 1.3);
+          sock.scale.set(Math.max(sx, maxDim * 0.015) * 1.12, 1, Math.max(sz, maxDim * 0.015) * 1.12);
           sock.position.set(lp.x, top + maxDim * 0.002, lp.z);
           sock.updateMatrix();
           sock.geometry.applyMatrix4(sock.matrix);
@@ -307,7 +307,8 @@ export function PartsModel3D(props: Props) {
 
       // exploded offset: layer position along the thin axis, plus a little outward drift
       const offset = new THREE.Vector3();
-      const layer = ((rank.get(i) ?? 0) - (parts.length - 1) / 2) * gap;
+      const span = (parts.length - 1) / 2;
+      const layer = role === "top" ? (span + 1.3) * gap : role === "bottom" ? -(span + 1.3) * gap : ((rank.get(i) ?? 0) - span) * gap;
       offset.setComponent(thinAxis, layer);
       const drift = base.clone().multiplyScalar(0.35);
       drift.setComponent(thinAxis, 0);
@@ -332,7 +333,7 @@ export function PartsModel3D(props: Props) {
       label.style.setProperty("--c", FATE[p.fate].color);
       label.innerHTML = `<span class="pl-dot"></span><span class="pl-text">${p.name.replace(/</g, "&lt;")}</span>`;
       labels.current!.appendChild(label);
-      items.push({ id: p.id, fate: p.fate, group, base, offset, label, tinted, outlines });
+      items.push({ id: p.id, fate: p.fate, group, base, offset, label, tinted, outlines, shell: role });
     });
 
     // recesses move with the top shell; without a top shell they sit on the ghost body
@@ -410,6 +411,8 @@ export function PartsModel3D(props: Props) {
     let e = live.current.explode, raf = 0, codedNow: boolean | null = null;
     const personal = new Map<string, number>(); // per-part explode, eased
     const tmp = new THREE.Vector3();
+    const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const staged = (it: Item, v: number) => (v >= 1 ? v : it.shell ? smooth(0, 0.45, v) : smooth(0.3, 1, v));
     const loop = () => {
       const { explode, selected, show, coded = false, focusIds, removedIds } = live.current;
       const guided = !!focusIds;
@@ -435,7 +438,7 @@ export function PartsModel3D(props: Props) {
         const cur = personal.get(it.id) ?? target;
         const next = cur + (target - cur) * 0.08;
         personal.set(it.id, next);
-        it.group.position.copy(it.base).addScaledVector(it.offset, guided ? next : e);
+        it.group.position.copy(it.base).addScaledVector(it.offset, staged(it, guided ? next : e));
         const on = show[it.fate];
         const focus = selected === it.id || hovered === it.id || isStep;
         const dim = !on || (guided ? isGone || (!isStep && (focusIds?.length ?? 0) > 0) : selected !== null && !focus);
