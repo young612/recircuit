@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Sieve } from "@lucasmarkes/hairline/react";
 import { PartsModel3D } from "../components/PartsModel3D";
-import { Button, DotOrb, Dots, Icon } from "../components/ui";
+import { Button, DotOrb, Icon } from "../components/ui";
 import { deviceKey, fetchGuide } from "../guide";
 import { useStore } from "../store";
 import { FATE, type Fate } from "../teardown";
@@ -12,7 +13,6 @@ import { FATE, type Fate } from "../teardown";
 
 const ALL: Record<Fate, boolean> = { reuse: true, recycle: true, hazardous: true };
 const FATES: Fate[] = ["reuse", "recycle", "hazardous"];
-const DIFF: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
 const tone = (c: string) => ({ "--c": c }) as CSSProperties;
 
 export function Guide() {
@@ -67,7 +67,8 @@ export function Guide() {
   if (!td) {
     return (
       <div className="page-in flex min-h-[70vh] flex-col items-center justify-center px-6 text-center lg:h-screen">
-        <DotOrb big />
+        {/* hairline: stacked sieves, one rises clear: sorting parts */}
+        <div className="w-[min(240px,55vw)]"><Sieve theme="dark" play intensity={0.75} label="Sieves sorting parts" /></div>
         <h1 className="mt-8 max-w-xl text-[clamp(30px,4vw,46px)] font-semibold leading-[1.05] tracking-[-0.04em]">
           Take it apart, step by step. <span className="text-muted">Scan something first.</span>
         </h1>
@@ -102,7 +103,7 @@ export function Guide() {
         {g && !loading && (
           <div key={idx} className="glass rise absolute left-[18px] top-[18px] flex w-[320px] max-w-[calc(100%-36px)] flex-col gap-2 px-[18px] py-4">
             <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
-              {g.source === "sample" && <span className="rounded-full border border-dashed border-muted px-[7px] py-px text-[10.5px] uppercase tracking-[.06em]">sample</span>}
+              {g.source === "sample" && <span className="rounded-full border border-dashed border-muted px-[7px] py-px text-[11px]">Sample</span>}
               <span className="truncate">{td.name}</span>
             </p>
             {done ? (
@@ -164,7 +165,7 @@ export function Guide() {
           {g && (
             <div className="step">
               <div className="facts-row">
-                <span>Difficulty <b className="ml-1 inline-flex align-middle"><Dots n={DIFF[g.difficulty] ?? 2} /></b></span>
+                <span>Difficulty <b>{g.difficulty}</b></span>
                 <span>About <b>{g.minutes} min</b></span>
                 <span><b>{n}</b> steps</span>
               </div>

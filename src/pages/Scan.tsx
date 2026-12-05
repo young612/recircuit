@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PartsModel3D, type ModelControls } from "../components/PartsModel3D";
+import { Phone } from "@lucasmarkes/hairline/react";
 import { HandDock } from "../hands/HandDock";
-import { Button, DotOrb, Icon, Segmented } from "../components/ui";
+import { Button, Icon, Segmented } from "../components/ui";
 import { openCamera, stopStream } from "../camera";
 import { useStore } from "../store";
 import { analyzePhoto, FATE, SAMPLE_TEARDOWNS, TeardownError, type Fate } from "../teardown";
@@ -127,7 +128,8 @@ export function Scan() {
       >
         {stage === "empty" && (
           <div className="absolute inset-5 flex flex-col items-center justify-center px-6 text-center dropzone" data-over={over}>
-            <DotOrb big />
+            {/* hairline: a phone that opens into glass, board, battery and shell as the pointer moves */}
+            <div className="w-[min(240px,55vw)]"><Phone theme="dark" play intensity={0.75} label="A phone opening into its layers" /></div>
             <h1 className="mt-8 max-w-xl text-[clamp(34px,4.6vw,52px)] font-semibold leading-[1.04] tracking-[-0.04em]">
               Show us anything with a circuit in it. <span className="text-muted">We'll take it apart.</span>
             </h1>
@@ -179,7 +181,7 @@ export function Scan() {
             {/* KPI glass, top left: like Plume's "1 plume today" card */}
             <div className="glass absolute left-[18px] top-[18px] flex w-[300px] max-w-[calc(100%-36px)] flex-col gap-2 px-[18px] py-4">
               <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
-                {td.source === "sample" && <span className="rounded-full border border-dashed border-muted px-[7px] py-px text-[10.5px] uppercase tracking-[.06em]">sample</span>}
+                {td.source === "sample" && <span className="rounded-full border border-dashed border-muted px-[7px] py-px text-[11px]">Sample</span>}
                 <span className="truncate">{td.name}</span>
               </p>
               <div className="kpi-big">{total}<span>parts found</span></div>
@@ -325,7 +327,7 @@ export function Scan() {
               <div className="flex flex-col gap-3">
                 {FATES.filter((f) => counts(f) > 0).map((f) => (
                   <div key={f}>
-                    <div className="mb-1.5 flex items-center gap-2 px-1 text-[12px] font-medium uppercase tracking-[.06em]" style={{ color: FATE[f].color }}>
+                    <div className="mb-1.5 flex items-center gap-2 px-1 text-[12.5px] font-semibold" style={{ color: FATE[f].color }}>
                       {FATE[f].label} <span className="font-mono normal-case tracking-normal text-muted">{counts(f)}</span>
                       <span className="ml-auto text-[11.5px] font-normal normal-case tracking-normal text-muted">{FATE[f].hint}</span>
                     </div>

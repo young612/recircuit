@@ -10,6 +10,7 @@
     "dev:phone": "vite --host --mode phone"
   },
   "dependencies": {
+    "@lucasmarkes/hairline": "^0.5.1",
     "@mediapipe/tasks-vision": "^1.3.0",
     "leaflet": "^1.9.4",
     "react": "^18.3.1",

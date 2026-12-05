@@ -2,6 +2,11 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { FATE, type Fate, type Teardown } from "../teardown";
 import { baseMaterial, buildPart, contactShadow, kindOf, roundedPlate } from "./parts3d";
 
@@ -43,8 +48,11 @@ export function PartsModel3D(props: Props) {
   useEffect(() => {
     const el = host.current!;
     const { teardown } = live.current;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio));
+    // soft shadows from the key light
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -54,8 +62,19 @@ export function PartsModel3D(props: Props) {
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    const key = new THREE.DirectionalLight(0xffffff, 1.3); key.position.set(6, 10, 8); scene.add(key);
-    const rim = new THREE.PointLight(0xf0743e, 90, 80); rim.position.set(-10, 4, -8); scene.add(rim);
+    scene.environmentIntensity = 0.9;
+    // the stage's radial gradient, rendered by three so post-processing can see it
+    const bgCanvas = document.createElement("canvas");
+    bgCanvas.width = bgCanvas.height = 512;
+    const bgc = bgCanvas.getContext("2d")!;
+    const bgGrad = bgc.createRadialGradient(256, 230, 0, 256, 256, 360);
+    bgGrad.addColorStop(0, "#2a2a2a"); bgGrad.addColorStop(0.7, "#1b1b1b"); bgGrad.addColorStop(1, "#161616");
+    bgc.fillStyle = bgGrad; bgc.fillRect(0, 0, 512, 512);
+    const bgTex = new THREE.CanvasTexture(bgCanvas); bgTex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = bgTex;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x1a1a1a, 0.35));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(6, 10, 8); scene.add(key);
+    const rim = new THREE.PointLight(0xf0743e, 45, 80); rim.position.set(-10, 4, -8); scene.add(rim);
     const fill = new THREE.PointLight(0x8899ff, 35, 80); fill.position.set(10, -6, 6); scene.add(fill);
 
     // scale so the longest side is 10 units
@@ -106,9 +125,20 @@ export function PartsModel3D(props: Props) {
       };
     }
 
-    const shadow = contactShadow(maxDim * 0.9);
-    shadow.position.y = -H / 2 - maxDim * 0.42;
+    // floor: a soft contact blob plus real cast shadows from the key light
+    const floorY = -H / 2 - maxDim * 0.75;
+    const shadow = contactShadow(maxDim * 1.1);
+    shadow.position.y = floorY + 0.002;
     scene.add(shadow);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(maxDim * 12, maxDim * 12), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = floorY; floor.receiveShadow = true;
+    scene.add(floor);
+    key.position.set(maxDim * 0.2, maxDim * 2.2, maxDim * 0.3); // near overhead: shadows land under the model, not behind it
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    const sc = key.shadow.camera as THREE.OrthographicCamera;
+    sc.left = sc.bottom = -maxDim * 1.6; sc.right = sc.top = maxDim * 1.6; sc.near = 0.1; sc.far = maxDim * 6;
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
 
     // parts, modelled by type
     type Item = { id: string; fate: Fate; group: THREE.Group; base: THREE.Vector3; offset: THREE.Vector3; label: HTMLDivElement; tinted: Tinted[] };
@@ -150,7 +180,7 @@ export function PartsModel3D(props: Props) {
         const mm = m as THREE.MeshStandardMaterial;
         mm.transparent = true;
         mm.emissive = new THREE.Color(FATE[p.fate].color);
-        mm.emissiveIntensity = 0.05;
+        mm.emissiveIntensity = 0.02;
         tinted.push({ mat: mm, base: mm.color.clone() });
       });
 
@@ -178,10 +208,22 @@ export function PartsModel3D(props: Props) {
       scene.add(ghost);
     }
 
+    // post-processing: a soft bloom on glowing parts, filmic output, then SMAA for clean edges.
+    // (Screen-space ambient occlusion was tried and dropped: it smeared dark bands between exploded parts.)
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, el.clientWidth), Math.max(1, el.clientHeight)), 0.28, 0.55, 0.86);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    const smaa = new SMAAPass(Math.max(1, el.clientWidth), Math.max(1, el.clientHeight));
+    composer.addPass(smaa);
+
     const size = () => {
-      const cw = el.clientWidth, ch = el.clientHeight;
+      const cw = Math.max(1, el.clientWidth), ch = Math.max(1, el.clientHeight);
       renderer.setSize(cw, ch, false);
-      camera.aspect = cw / Math.max(1, ch);
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(cw, ch);
+      camera.aspect = cw / ch;
       camera.updateProjectionMatrix();
     };
     size();
@@ -238,7 +280,7 @@ export function PartsModel3D(props: Props) {
         for (const t of it.tinted) {
           t.mat.opacity = !on ? 0.06 : guided && isGone ? 0.14 : dim ? 0.3 : 1;
           t.mat.depthWrite = on && !dim;
-          t.mat.emissiveIntensity = isStep ? 0.35 + 0.45 * pulse : focus ? 0.55 : coded ? 0.18 : 0.05;
+          t.mat.emissiveIntensity = isStep ? 0.35 + 0.45 * pulse : focus ? 0.55 : coded ? 0.18 : 0.02;
         }
         tmp.copy(it.group.position).project(camera);
         const visible = on && tmp.z < 1 && (guided ? isStep || hovered === it.id : e > 0.25 || focus);
@@ -247,7 +289,7 @@ export function PartsModel3D(props: Props) {
         if (visible) it.label.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * cw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * ch).toFixed(1)}px)`;
       }
       controls.update();
-      renderer.render(scene, camera);
+      composer.render();
       raf = requestAnimationFrame(loop);
     };
     loop();
@@ -262,6 +304,9 @@ export function PartsModel3D(props: Props) {
       if (live.current.controlsRef) live.current.controlsRef.current = null;
       controls.dispose();
       pmrem.dispose();
+      bloom.dispose();
+      composer.dispose();
+      bgTex.dispose();
       renderer.dispose();
       el.removeChild(renderer.domElement);
     };
