@@ -22,32 +22,42 @@ const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
 export function kindOf(name: string, material: string, bodyShape: string): PartKind {
   const n = name.toLowerCase();
   const m = material.toLowerCase();
+  // whole-word matching: "microswitch" is not a "mic", "support" is not a "port", "LED driver" is not a speaker
+  const w = (...words: string[]) => words.some((x) => new RegExp(`(^|[^a-z])${x.replace(/[-]/g, "\-")}(s|es)?([^a-z]|$)`).test(n));
   if (has(n, "battery", "cell pack")) return "battery";
   if (has(n, "display", "screen", "lcd", "oled", "touch glass", "touchscreen", "monitor panel")) return "screen";
-  if (has(n, "cable", "cord", "wire", "lead")) return "cable";
-  if (has(n, "wheel", "encoder", "knob", "dial")) return "wheel";
-  if (has(n, "camera", "webcam")) return "camera";
-  if (has(n, "lens", "prism", "optical sensor", "optical")) return "lens";
-  if (has(n, "speaker", "earpiece", "buzzer", "driver")) return "speaker";
-  if (has(n, "microphone", "mic")) return "mic";
-  if (has(n, "fan", "blower")) return "fan";
-  if (has(n, "motor", "vibrat", "haptic")) return "motor";
-  // controls on remotes / controllers / gamepads
-  if (has(n, "thumbstick", "joystick", "analog stick", "analogue stick", "analog")) return "stick";
-  if (has(n, "d-pad", "dpad", "directional pad", "direction pad", "directional button")) return "dpad";
-  if (has(n, "abxy", "face button", "action button") || (has(n, "buttons", "keypad buttons") && !has(n, "left", "right", "click", "mouse", "side", "volume", "power"))) return "buttons";
-  if (has(n, "switch", "button", "trigger")) return "switch";
-  if (has(n, "keyboard", "keycap", "keys", "keypad")) return "keys";
-  if (has(n, "port", "connector", "jack", "socket", "usb-c", "usb c", "charging")) return "port";
-  if (has(n, "antenna", "coil", "nfc")) return "antenna";
-  if (has(n, "capacitor")) return "capacitor";
-  if (has(n, "heatsink", "heat sink", "cooler")) return "heatsink";
-  if (has(n, "board", "pcb", "motherboard", "logic", "controller", "chip", "processor", "module")) return "board";
-  if (has(n, "frame", "chassis", "bracket", "midframe", "mid-frame")) return "frame";
-  if (has(n, "shell", "housing", "case", "casing", "cover", "enclosure", "body", "lid", "base", "bezel")) {
-    return bodyShape === "rounded" && !has(n, "base", "bottom") ? "shell-dome" : "shell";
+  if (has(n, "microswitch", "micro switch", "micro-switch", "tact switch", "tactile switch")) return "switch";
+
+  // the outer body: housings, covers and plates named by where they sit
+  const component = w("switch", "button", "lens", "port", "speaker", "camera", "fan", "wheel", "key", "keycap", "connector", "sensor", "screw");
+  const outer = w("shell", "housing", "casing", "case", "enclosure", "lid", "bezel", "back cover", "battery cover", "faceplate", "face plate") ||
+    (w("top", "bottom", "base", "upper", "lower", "rear", "back", "front", "under", "outer", "left", "right") && w("cover", "plate", "chassis", "panel", "frame", "body", "half", "shell", "housing"));
+  if (outer && !component) {
+    return bodyShape === "rounded" && !w("base", "bottom", "lower", "under", "rear", "back") ? "shell-dome" : "shell";
   }
-  if (has(m, "pcb", "fr4")) return "board";
+
+  if (w("cable", "cord", "wire", "wiring", "lead")) return "cable";
+  if (w("wheel", "encoder", "knob", "dial", "scroll")) return "wheel";
+  if (w("camera", "webcam")) return "camera";
+  if (w("lens", "prism", "optical", "optical sensor")) return "lens";
+  if (w("speaker", "earpiece", "buzzer", "transducer", "tweeter", "woofer") || (w("driver") && w("audio", "speaker", "sound"))) return "speaker";
+  if (w("microphone", "mic")) return "mic";
+  if (w("fan", "blower")) return "fan";
+  if (w("motor", "vibration", "vibrator", "haptic", "rumble")) return "motor";
+  // controls on remotes / controllers / gamepads
+  if (w("thumbstick", "joystick", "analog stick", "analogue stick", "analog")) return "stick";
+  if (w("d-pad", "dpad", "directional pad", "direction pad", "directional button")) return "dpad";
+  if (w("abxy", "face button", "action button") || (w("buttons", "keypad buttons") && !w("left", "right", "click", "mouse", "side", "volume", "power"))) return "buttons";
+  if (w("switch", "button", "trigger", "bumper")) return "switch";
+  if (w("keyboard", "keycap", "keys", "keypad", "key")) return "keys";
+  if (w("port", "connector", "jack", "socket", "usb-c", "usb c", "charging", "receptacle")) return "port";
+  if (w("antenna", "coil", "nfc")) return "antenna";
+  if (w("capacitor")) return "capacitor";
+  if (w("heatsink", "heat sink", "cooler", "heat spreader")) return "heatsink";
+  if (w("board", "pcb", "pcba", "motherboard", "logic", "controller", "chip", "processor", "module", "circuit", "ic", "microcontroller", "mcu")) return "board";
+  if (w("frame", "chassis", "bracket", "midframe", "mid-frame", "plate", "panel")) return "frame";
+  if (w("cover", "body", "base")) return bodyShape === "rounded" && !w("base", "bottom") ? "shell-dome" : "shell";
+  if (has(m, "pcb", "fr4", "fr-4")) return "board";
   return "generic";
 }
 

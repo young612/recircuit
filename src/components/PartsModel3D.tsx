@@ -266,25 +266,44 @@ export function PartsModel3D(props: Props) {
         const lp = new THREE.Vector3(p.x * W, p.y * H, p.z * D).applyMatrix4(toLoft);
         const ls = { x: size[widAxis], y: size[thinAxis], z: size[lenAxis] };
         const sAt = (z: number) => Math.min(0.97, Math.max(0.03, z / spec.L + 0.5));
-        let st = sAt(lp.z);
-        const hw0 = body.halfW(st) * 0.88;
-        const room0 = body.topY(st, 0) - body.bottomY(st, 0);
-        const surface = SURFACE_KINDS.includes(kind) && p.where === "visible" && lp.y > 0;
-        let scale = 1;
-        if (ls.x > hw0 * 2) scale = Math.min(scale, (hw0 * 2) / ls.x);
-        if (ls.z > spec.L * 0.9) scale = Math.min(scale, (spec.L * 0.9) / ls.z);
-        if (!surface && ls.y > room0 * 0.85) scale = Math.min(scale, (room0 * 0.85) / ls.y);
-        scale = Math.max(0.12, scale);
-        const sx = (ls.x * scale) / 2, sy = (ls.y * scale) / 2, sz = (ls.z * scale) / 2;
-        lp.z = THREE.MathUtils.clamp(lp.z, -spec.L * 0.47 + sz, spec.L * 0.47 - sz);
-        st = sAt(lp.z);
-        const hw = body.halfW(st) * 0.88;
-        lp.x = hw > sx ? THREE.MathUtils.clamp(lp.x, -hw + sx, hw - sx) : 0;
-        const xf = lp.x / Math.max(0.01, body.halfW(st));
-        const top = body.topY(st, xf), bot = body.bottomY(st, xf);
-        if (surface && real) lp.y = top - sy * 0.35; // the real surface: no estimated recess
-        else if (surface) {
-          lp.y = top - sy * 0.35; // sits in the shell, top showing
+        // parts that show through the shell (wheel, buttons, lens); switches and sensors under a shell stay inside
+        const surface = SURFACE_KINDS.includes(kind) && p.where === "visible" && lp.y > 0 && !/micro.?switch|tact|sensor|internal|board/i.test(p.name);
+        // fit: check the part's corners against the body along its whole length (the body narrows and thins
+        // toward the ends), and shrink it step by step until every corner is inside the shell
+        const margin = maxDim * 0.014; // shell wall
+        const cx0 = lp.x, cy0 = lp.y;
+        let scale = Math.max(0.12, Math.min(1, (spec.L * 0.92) / ls.z));
+        let sx = 0, sy = 0, sz = 0;
+        for (let it = 0; it < 40; it++) {
+          sx = (ls.x * scale) / 2; sy = (ls.y * scale) / 2; sz = (ls.z * scale) / 2;
+          lp.z = THREE.MathUtils.clamp(lp.z, -spec.L * 0.47 + sz, spec.L * 0.47 - sz);
+          const zs = Array.from({ length: 7 }, (_, k) => lp.z - sz + (2 * sz * k) / 6);
+          const hwMin = Math.min(...zs.map((z) => body.halfW(sAt(z)))) - margin;
+          lp.x = hwMin > sx ? THREE.MathUtils.clamp(cx0, -hwMin + sx, hwMin - sx) : 0;
+          let envTop = Infinity, envBot = -Infinity;
+          for (const z of zs) {
+            const st0 = sAt(z), hwz = Math.max(0.01, body.halfW(st0));
+            for (const xx of [lp.x - sx, lp.x, lp.x + sx]) {
+              const xf0 = THREE.MathUtils.clamp(xx / hwz, -1, 1);
+              envTop = Math.min(envTop, body.topY(st0, xf0) - margin);
+              envBot = Math.max(envBot, body.bottomY(st0, xf0) + margin);
+            }
+          }
+          let ok: boolean;
+          if (surface) {
+            const stc = sAt(lp.z);
+            lp.y = body.topY(stc, lp.x / Math.max(0.01, body.halfW(stc))) - sy * 0.35;
+            ok = hwMin >= sx && lp.y - sy >= envBot;
+          } else {
+            ok = hwMin >= sx && envTop - envBot >= 2 * sy;
+            lp.y = ok ? THREE.MathUtils.clamp(cy0, envBot + sy, envTop - sy) : (envTop + envBot) / 2;
+          }
+          if (ok || scale <= 0.12) break;
+          scale = Math.max(0.12, scale * 0.9);
+        }
+        const st = sAt(lp.z);
+        const top = body.topY(st, lp.x / Math.max(0.01, body.halfW(st)));
+        if (surface && !real) {
           // a dark recess in the shell around it, so it reads as poking through a hole
           const sock = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, maxDim * 0.006, 40), socketMat);
           sock.scale.set(Math.max(sx, maxDim * 0.015) * 1.12, 1, Math.max(sz, maxDim * 0.015) * 1.12);
@@ -296,7 +315,6 @@ export function PartsModel3D(props: Props) {
           sock.userData.noOutline = true;
           sockets.push(sock);
         }
-        else lp.y = top - sy > bot + sy ? THREE.MathUtils.clamp(lp.y, bot + sy, top - sy) : (top + bot) / 2;
         base = lp.applyMatrix4(toDevice);
         group = buildPart(p.id, kind, [size[0] * scale, size[1] * scale, size[2] * scale], mat);
       }
