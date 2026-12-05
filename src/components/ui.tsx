@@ -1,24 +1,24 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-/* Buttons, adapted from Conduit: solid near-white primary with an inner highlight and one shine sweep,
-   hairline secondary, text-only ghost. */
+/* Buttons, from Plume (Donna): pill-shaped, ink primary, grey secondary, dashed ghost.
+   A primary button with an arrow carries it in a round dark badge, like Plume's hero button. */
 type Variant = "primary" | "secondary" | "ghost";
 const BASE =
-  "group relative inline-flex select-none items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-lg font-medium transition-all duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40";
-const SIZES = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-[14px]", lg: "h-12 px-5 text-[15px]" };
+  "group relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-45";
+const SIZES = { sm: "h-9 px-4 text-[13.5px]", md: "h-11 px-5 text-[15px]", lg: "h-12 px-[22px] text-[15px]" };
 const VARIANTS: Record<Variant, string> = {
-  primary:
-    "bg-ink text-shell shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_1px_2px_rgb(0_0_0/0.4)] hover:bg-white hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_8px_30px_-8px_rgb(217_140_95/0.5)]",
-  secondary: "bg-raise text-text ring-1 ring-inset ring-text/12 hover:bg-[#1a1a1d] hover:ring-text/20",
-  ghost: "text-text/65 hover:bg-text/[0.06] hover:text-text",
+  primary: "bg-ink text-shell hover:bg-[#cfcfcf]",
+  secondary: "bg-raise text-text hover:bg-line",
+  ghost: "text-text/80 hover:bg-raise hover:text-text",
 };
 
-export function Arrow() {
-  return (
-    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+export function Arrow({ badge }: { badge?: boolean }) {
+  const svg = (
+    <svg viewBox="0 0 16 16" className={`${badge ? "h-3.5 w-3.5" : "h-3.5 w-3.5"} transition-transform duration-200 group-hover:translate-x-0.5`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
     </svg>
   );
+  return badge ? <span className="-mr-[14px] grid h-8 w-8 place-items-center rounded-full bg-shell text-text">{svg}</span> : svg;
 }
 
 export function Button({
@@ -27,16 +27,12 @@ export function Button({
   variant?: Variant; size?: keyof typeof SIZES; href?: string; onClick?: () => void; children: ReactNode;
   arrow?: boolean; className?: string; disabled?: boolean; download?: string;
 }) {
-  const cls = `${BASE} ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  const badge = arrow && variant === "primary" && size !== "sm";
+  const cls = `${BASE} ${SIZES[size]} ${VARIANTS[variant]} ${badge ? "gap-3" : ""} ${className}`;
   const inner = (
     <>
-      {variant === "primary" && (
-        <span className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/50 opacity-0 blur-md transition-all duration-700 group-hover:left-[120%] group-hover:opacity-100" />
-      )}
-      <span className="relative inline-flex items-center gap-2">
-        {children}
-        {arrow && <Arrow />}
-      </span>
+      {children}
+      {arrow && <Arrow badge={badge} />}
     </>
   );
   if (href && !disabled) return <a href={href} className={cls} onClick={onClick} download={download}>{inner}</a>;
@@ -52,50 +48,43 @@ export function Logo({ small }: { small?: boolean }) {
         <path d="M5.7 17H10l5-10h3.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-text/70" />
         <circle cx="20.5" cy="7" r="2.4" className="fill-cu" />
       </svg>
-      <span className="text-[16px] font-semibold tracking-tight">ReCircuit</span>
+      <span className="text-[16px] font-semibold tracking-[-0.01em]">ReCircuit</span>
     </a>
   );
 }
 
-/** The quirk: the flow is a copper trace. Each step is a via; finished trace turns copper. */
-export const FLOW = [
-  { id: "scan", label: "Scan & identify" },
-  { id: "guide", label: "Take it apart" },
-  { id: "place", label: "Drop off" },
-];
+const ICONS = {
+  camera: "M2.5 5.5h2.2l1.2-1.8h4.2l1.2 1.8h2.2v7.3h-11zM8 11.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z",
+  upload: "M8 10.5V3m0 0L5 6m3-3 3 3M3 10v2.5h10V10",
+  check: "M3.5 8.5 6.5 11.5 12.5 4.5",
+  chevron: "M6 4l4 4-4 4",
+  phone: "M5 1.8h6v12.4H5zM7.2 12.2h1.6",
+  mouse: "M8 1.8a4 4 0 0 1 4 4v4.4a4 4 0 0 1-8 0V5.8a4 4 0 0 1 4-4zM8 1.8v3.6",
+  pin: "M8 14.2s4.5-4.1 4.5-7.4a4.5 4.5 0 0 0-9 0c0 3.3 4.5 7.4 4.5 7.4zM8 8.3a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+  scan: "M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M5 8h6",
+  close: "M4 4l8 8M12 4l-8 8",
+  info: "M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 7.2v3.6M8 5.2v.1",
+  warn: "M8 2.2 14.3 13H1.7zM8 6.5v3M8 11.3v.1",
+  map: "M1.8 4 6 2.2l4 1.8 4.2-1.8V12L10 13.8 6 12l-4.2 1.8zM6 2.2V12M10 4v9.8",
+  sidebar: "M2.5 3h11v10h-11zM6 3v10",
+  home: "M2.5 7 8 2.5 13.5 7v6.5h-11zM6.5 13.5V9.5h3v4",
+  tools: "M10.4 2.3a2.6 2.6 0 0 0-2.2 3.6L2.6 11.5l1.9 1.9 5.6-5.6a2.6 2.6 0 0 0 3.6-2.2l-1.6 1.1-1.5-.5-.5-1.5z",
+} as const;
 
-export function Trace({ active }: { active: string }) {
-  const idx = FLOW.findIndex((f) => f.id === active);
+export function Icon({ name, className = "h-4 w-4" }: { name: keyof typeof ICONS; className?: string }) {
   return (
-    <nav className="flex items-center" aria-label="Steps">
-      {FLOW.map((f, i) => (
-        <Fragment key={f.id}>
-          {i > 0 && <span className={`h-px w-6 transition-colors duration-500 lg:w-10 ${i <= idx ? "bg-cu" : "bg-text/15"}`} />}
-          <a href={`#/app/${f.id}`} className="group flex items-center gap-2 rounded-md px-1.5 py-1">
-            <span
-              className={`h-2.5 w-2.5 rounded-full border transition-all duration-300 ${
-                i < idx ? "border-cu bg-cu" : i === idx ? "via-on border-cu bg-shell" : "border-text/25 bg-shell group-hover:border-text/50"
-              }`}
-            />
-            <span className={`hidden text-[13px] sm:inline ${i === idx ? "text-text" : "text-text/45 group-hover:text-text/80"}`}>{f.label}</span>
-          </a>
-        </Fragment>
-      ))}
-    </nav>
+    <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={ICONS[name]} />
+    </svg>
   );
 }
 
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void }) {
-  const idx = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div className="relative grid rounded-lg bg-text/[0.06] p-[3px]" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      <span
-        className="absolute bottom-[3px] left-[3px] top-[3px] rounded-md bg-raise shadow-[0_1px_2px_rgb(0_0_0/0.6),inset_0_1px_0_rgb(255_255_255/0.05)] transition-transform duration-300 ease-[cubic-bezier(.2,.7,.2,1)]"
-        style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${idx * 100}%)` }}
-      />
+    <div className="inline-flex items-center gap-1 rounded-full bg-raise p-1">
       {options.map((o) => (
-        <button key={o.value} type="button" onClick={() => onChange(o.value)}
-          className={`relative z-10 whitespace-nowrap px-3 py-1.5 text-[13px] transition-colors ${o.value === value ? "font-medium text-text" : "text-text/50 hover:text-text"}`}>
+        <button key={o.value} type="button" onClick={() => onChange(o.value)} aria-pressed={o.value === value}
+          className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-colors ${o.value === value ? "bg-shell text-text shadow-[0_1px_3px_rgb(0_0_0/.3)]" : "text-muted hover:text-text"}`}>
           {o.label}
         </button>
       ))}
@@ -125,17 +114,9 @@ export function Dots({ n, of = 3 }: { n: number; of?: number }) {
   );
 }
 
-/** Page header: one serif line, one plain sentence. */
-export function PageHead({ title, sub, aside }: { title: ReactNode; sub?: ReactNode; aside?: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="font-display text-[40px] leading-[1.05] tracking-tight md:text-[48px]">{title}</h1>
-        {sub && <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-text/55">{sub}</p>}
-      </div>
-      {aside}
-    </div>
-  );
+/** Plume's brand mark (four dots, the last one hot), next to the ReCircuit trace. */
+export function DotOrb({ big }: { big?: boolean }) {
+  return <span className={`dot-orb ${big ? "big" : ""}`} aria-hidden><i /><i /><i /><i /></span>;
 }
 
 export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {

@@ -1,6 +1,6 @@
 # ReCircuit
 
-Point your camera at any old electronic device. Gemini identifies it and every part inside, a 3D exploded model shows what to **reuse** (green), **recycle** (copper) or handle as **hazardous** (amber), and a map shows real drop-off locations around Oakville. Built for Hack the Ridge 2026.
+Point your camera at any old electronic device. Gemini identifies it and every part inside, a 3D exploded model shows what to **reuse** (green), **recycle** (orange) or handle as **hazardous** (yellow), and a map shows real drop-off locations around Oakville. Built for Hack the Ridge 2026.
 
 ## Run it
 

@@ -10,7 +10,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 export type HeroDevice = "phone" | "mouse";
 
-const CU = new THREE.Color("#d98c5f");
+const CU = new THREE.Color("#f0743e");
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function plate(w: number, h: number, d: number, r: number) {
@@ -31,7 +31,7 @@ function pcbTexture() {
   c.width = c.height = 512;
   const g = c.getContext("2d")!;
   g.fillStyle = "#0f1512"; g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = "rgba(217,140,95,.75)"; g.lineWidth = 2.2; g.lineJoin = "round";
+  g.strokeStyle = "rgba(240,116,62,.75)"; g.lineWidth = 2.2; g.lineJoin = "round";
   for (let i = 0; i < 46; i++) {
     let x = Math.round(Math.random() * 32) * 16, y = Math.round(Math.random() * 32) * 16;
     g.beginPath(); g.moveTo(x, y);
@@ -43,7 +43,7 @@ function pcbTexture() {
       g.lineTo(x, y);
     }
     g.stroke();
-    g.fillStyle = "#d98c5f"; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#f0743e"; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -58,18 +58,18 @@ function screenTexture() {
   const draw = () => {
     const g = c.getContext("2d")!;
     const grd = g.createLinearGradient(0, 0, 0, 740);
-    grd.addColorStop(0, "#121214"); grd.addColorStop(1, "#0a0a0b");
+    grd.addColorStop(0, "#121214"); grd.addColorStop(1, "#171717");
     g.fillStyle = grd; g.fillRect(0, 0, 360, 740);
-    g.fillStyle = "rgba(237,237,238,.45)"; g.font = "500 22px Geist, sans-serif"; g.fillText("ReCircuit scan", 32, 92);
-    g.fillStyle = "#d98c5f"; g.beginPath(); g.arc(320, 84, 7, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#ededee"; g.font = "400 54px 'Instrument Serif', Georgia, serif";
+    g.fillStyle = "rgba(236,236,236,.45)"; g.font = "500 22px Inter, system-ui, -apple-system, sans-serif"; g.fillText("ReCircuit scan", 32, 92);
+    g.fillStyle = "#f0743e"; g.beginPath(); g.arc(320, 84, 7, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ececec"; g.font = "600 46px Inter, system-ui, -apple-system, sans-serif";
     g.fillText("Android", 30, 190); g.fillText("smartphone", 30, 246);
-    g.fillStyle = "rgba(237,237,238,.45)"; g.font = "400 20px Geist, sans-serif"; g.fillText("identified · 90% sure", 32, 286);
-    ([["4", "reuse", "#9cc7a4"], ["3", "recycle", "#d98c5f"], ["1", "hazardous", "#e0b25b"]] as const).forEach(([n, l, col], i) => {
+    g.fillStyle = "rgba(236,236,236,.45)"; g.font = "400 20px Inter, system-ui, -apple-system, sans-serif"; g.fillText("identified · 90% sure", 32, 286);
+    ([["4", "reuse", "#4ade80"], ["3", "recycle", "#f0743e"], ["1", "hazardous", "#facc15"]] as const).forEach(([n, l, col], i) => {
       const y = 380 + i * 100;
-      g.fillStyle = col; g.font = "400 64px 'Instrument Serif', Georgia, serif"; g.fillText(n, 32, y + 40);
-      g.fillStyle = "rgba(237,237,238,.7)"; g.font = "400 24px Geist, sans-serif"; g.fillText(l, 90, y + 34);
-      g.fillStyle = "rgba(237,237,238,.08)"; g.fillRect(32, y + 62, 296, 1);
+      g.fillStyle = col; g.font = "600 58px Inter, system-ui, -apple-system, sans-serif"; g.fillText(n, 32, y + 40);
+      g.fillStyle = "rgba(236,236,236,.7)"; g.font = "400 24px Inter, system-ui, -apple-system, sans-serif"; g.fillText(l, 90, y + 34);
+      g.fillStyle = "rgba(236,236,236,.08)"; g.fillRect(32, y + 62, 296, 1);
     });
     t.needsUpdate = true;
   };

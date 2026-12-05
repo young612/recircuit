@@ -1,22 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { PartsModel3D } from "../components/PartsModel3D";
-import { Button, Dots, PageHead } from "../components/ui";
+import { Button, DotOrb, Dots, Icon } from "../components/ui";
 import { deviceKey, fetchGuide } from "../guide";
 import { useStore } from "../store";
 import { FATE, type Fate } from "../teardown";
 
 /*
-  Take it apart, step by step: a disassembly guide for the scanned device. The 3D model follows along:
-  the parts that come free in the current step lift out and glow, parts already removed slide away.
+  Take it apart, step by step (Plume layout: 3D stage with glass panels + docked deck of numbered steps).
+  The 3D model follows along: the current step's parts lift out and glow, removed parts slide away.
 */
 
 const ALL: Record<Fate, boolean> = { reuse: true, recycle: true, hazardous: true };
+const FATES: Fate[] = ["reuse", "recycle", "hazardous"];
 const DIFF: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
+const tone = (c: string) => ({ "--c": c }) as CSSProperties;
 
 export function Guide() {
   const { s, setGuide } = useStore();
   const td = s.teardown;
-  const fresh = td && s.guide && s.guide.forDevice === deviceKey(td) ? s.guide : null;
+  const g = td && s.guide && s.guide.forDevice === deviceKey(td) ? s.guide : null;
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [elapsed, setElapsed] = useState(0);
@@ -29,8 +31,7 @@ export function Guide() {
     catch (e) { setErr((e as Error).message); }
     finally { setLoading(false); }
   };
-
-  useEffect(() => { if (td && !fresh && !loading && !err) load(); }, [td]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (td && !g && !loading && !err) load(); }, [td]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!loading) return;
@@ -39,11 +40,9 @@ export function Guide() {
     return () => clearInterval(t);
   }, [loading]);
 
-  const g = fresh;
   const n = g?.steps.length ?? 0;
-  const done = idx >= n;
+  const done = !!g && idx >= n;
 
-  // keyboard: ← → to move through steps
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") setIdx((i) => Math.min(n, i + 1));
@@ -58,167 +57,194 @@ export function Guide() {
     return { focusIds: g.steps[idx].partIds, removedIds: g.steps.slice(0, idx).flatMap((st) => st.partIds) };
   }, [g, idx, done]);
 
-  const partById = (id: string) => td?.parts.find((p) => p.id === id);
-  const freed = (ids: string[]) => ids.map(partById).filter((p): p is NonNullable<typeof p> => !!p);
+  const freed = (ids: string[]) => ids.map((id) => td?.parts.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
+  const status = loading ? { cls: "bg-cu-soft text-cu", t: `Writing · ${elapsed}s` }
+    : err ? { cls: "bg-warn-soft text-warn", t: "Couldn't write" }
+    : g && !g.safeToOpen ? { cls: "bg-warn-soft text-warn", t: "Don't open" }
+    : g ? { cls: "bg-ok/15 text-ok", t: done ? "Done" : `Step ${idx + 1} of ${n}` }
+    : { cls: "bg-raise text-muted", t: "Waiting" };
 
   if (!td) {
     return (
-      <div className="page-in">
-        <PageHead title="Take it apart, step by step." sub="Scan a device first, and we'll write a safe disassembly guide for that exact device." />
-        <div className="mt-8"><Button href="#/app/scan" arrow>Scan a device</Button></div>
+      <div className="page-in flex min-h-[70vh] flex-col items-center justify-center px-6 text-center lg:h-screen">
+        <DotOrb big />
+        <h1 className="mt-8 max-w-xl text-[clamp(30px,4vw,46px)] font-semibold leading-[1.05] tracking-[-0.04em]">
+          Take it apart, step by step. <span className="text-muted">Scan something first.</span>
+        </h1>
+        <p className="mt-4 max-w-md text-[16px] text-[#d4d4d8]">We write a safe disassembly guide for the exact device you scan.</p>
+        <div className="mt-8"><Button size="lg" href="#/app/scan" arrow><Icon name="scan" />Scan a device</Button></div>
       </div>
     );
   }
 
   return (
-    <div className="page-in">
-      <PageHead
-        title="Take it apart, step by step."
-        sub="Only take apart what you want to reuse. Every drop-off also accepts whole devices, so it's always fine to stop early."
-        aside={<Button variant="secondary" href="#/app/scan">Back to the scan</Button>}
-      />
-
-      {/* summary */}
-      <section className="mt-8 grid overflow-hidden rounded-xl border border-text/10 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
-        <div className="p-5">
-          <div className="font-mono text-[12px] text-text/40">{g ? (g.source === "sample" ? "sample guide" : `written by ${g.model ?? "Gemini"}`) : "guide for"}</div>
-          <div className="mt-1 font-display text-[28px] leading-tight">{td.name}</div>
-          {g && (
-            <div className="mt-2 flex items-center gap-4 text-[13px] text-text/60">
-              <span className="flex items-center gap-2">Difficulty <Dots n={DIFF[g.difficulty] ?? 2} /></span>
-              <span>About {g.minutes} min</span>
-              <span>{n} steps</span>
-            </div>
-          )}
-        </div>
-        <div className="border-t border-text/[0.07] p-5 md:border-l md:border-t-0">
-          <div className="text-[12px] text-text/45">Tools</div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {(g?.tools ?? []).map((t) => <span key={t} className="rounded-md bg-text/[0.06] px-2 py-1 text-[12px] text-text/80">{t}</span>)}
-            {!g && <span className="text-[13px] text-text/35">…</span>}
+    <div className="page-in grid grid-cols-[minmax(0,1fr)] lg:h-screen lg:grid-cols-[minmax(0,1fr)_420px]">
+      {/* stage: the model follows the steps */}
+      <section className="relative h-[70vh] min-w-0 overflow-hidden bg-[radial-gradient(ellipse_at_50%_45%,#262626,#1b1b1b_70%)] lg:h-auto">
+        {g && !loading && (
+          <div className="absolute inset-0">
+            <PartsModel3D teardown={td} explode={done ? 0.6 : 0} selected={null} show={ALL} focusIds={focusIds} removedIds={removedIds} onPick={() => {}} />
           </div>
-        </div>
-        <div className="border-t border-text/[0.07] bg-warn/[0.04] p-5 md:border-l md:border-t-0">
-          <div className="text-[12px] text-warn/80">Safety first</div>
-          <ul className="mt-2 space-y-1 text-[13px] leading-snug text-text/75">
-            {(g?.safety ?? []).map((x) => <li key={x} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warn" />{x}</li>)}
-            {!g && <li className="text-text/35">…</li>}
-          </ul>
-        </div>
+        )}
+
+        {loading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
+            <DotOrb big />
+            <div className="glass flex items-center gap-3 !rounded-full px-5 py-3 text-[14px]">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-cu border-t-transparent" />
+              Gemini is writing your guide… <span className="font-mono text-muted">{elapsed}s</span>
+              {elapsed > 20 && <span className="text-muted">· trying a backup model</span>}
+            </div>
+          </div>
+        )}
+
+        {/* current step, top left */}
+        {g && !loading && (
+          <div key={idx} className="glass rise absolute left-[18px] top-[18px] flex w-[320px] max-w-[calc(100%-36px)] flex-col gap-2 px-[18px] py-4">
+            <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
+              {g.source === "sample" && <span className="rounded-full border border-dashed border-muted px-[7px] py-px text-[10.5px] uppercase tracking-[.06em]">sample</span>}
+              <span className="truncate">{td.name}</span>
+            </p>
+            {done ? (
+              <>
+                <div className="kpi-big">{td.parts.length}<span>parts sorted</span></div>
+                <div className="share-bar">{FATES.map((f) => <i key={f} style={{ width: `${(td.parts.filter((p) => p.fate === f).length / Math.max(1, td.parts.length)) * 100}%`, background: FATE[f].color }} />)}</div>
+              </>
+            ) : (
+              <>
+                <div className="kpi-big">{idx + 1}<span>of {n} · {g.steps[idx].title}</span></div>
+                {freed(g.steps[idx].partIds).length > 0 && (
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
+                    {freed(g.steps[idx].partIds).map((p) => (
+                      <li key={p.id} className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: FATE[p.fate].color }} />{p.name}</li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* step timeline, bottom centre */}
+        {g && !loading && (
+          <div className="glass absolute bottom-[22px] left-1/2 flex w-[min(600px,calc(100%-40px))] -translate-x-1/2 items-center gap-3 !rounded-full py-2 pl-2 pr-2">
+            <button type="button" onClick={() => setIdx((i) => Math.max(0, i - 1))} disabled={idx === 0}
+              className="rounded-full bg-raise px-3.5 py-2 text-[13px] font-medium disabled:opacity-40">Back</button>
+            <div className="flex flex-1 items-center gap-1">
+              {Array.from({ length: n + 1 }).map((_, i) => (
+                <button key={i} type="button" onClick={() => setIdx(i)} aria-label={i < n ? `Step ${i + 1}` : "Done"}
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${i < idx ? "bg-cu" : i === idx ? "bg-text" : "bg-text/15"}`} />
+              ))}
+            </div>
+            {done
+              ? <Button size="sm" href="#/app/place" arrow>Drop it off</Button>
+              : <Button size="sm" onClick={() => setIdx((i) => Math.min(n, i + 1))} arrow>{idx === n - 1 ? "Finish" : "Next"}</Button>}
+          </div>
+        )}
+
+        {err && !loading && (
+          <div className="glass rise absolute left-1/2 top-[18px] z-10 flex w-[min(520px,calc(100%-36px))] -translate-x-1/2 gap-3 p-4">
+            <Icon name="warn" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <div className="flex-1">
+              <p className="text-[13.5px] leading-relaxed text-warn">{err}</p>
+              <div className="mt-2"><Button size="sm" variant="secondary" onClick={load}>Try again</Button></div>
+            </div>
+          </div>
+        )}
       </section>
 
-      {g && !g.safeToOpen && (
-        <section className="mt-4 rounded-xl border border-warn/40 bg-warn/[0.07] p-5">
-          <div className="font-display text-[26px] text-warn">Don't open this one.</div>
-          <p className="mt-1 max-w-3xl text-[14px] leading-relaxed text-text/75">{g.stopReason || "It has parts that are dangerous to handle at home."} Follow the safe steps below, then take it whole to the Halton depot.</p>
-          <div className="mt-3"><Button size="sm" href="#/app/place" arrow>Find the depot</Button></div>
-        </section>
-      )}
+      {/* deck: the guide */}
+      <aside className="flex min-h-0 flex-col border-t border-line bg-shell lg:h-screen lg:border-l lg:border-t-0">
+        <header className="flex items-center justify-between gap-3 px-5 py-4">
+          <h2 className="text-[15px] font-semibold">Take it apart</h2>
+          <span className={`pill ${status.cls}`}>{status.t}</span>
+        </header>
 
-      {loading && (
-        <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <div className="flex min-h-[460px] items-center justify-center rounded-xl border border-text/10 bg-well">
-            <span className="rounded-full border border-text/10 bg-shell/85 px-4 py-2 font-mono text-[12px] text-text/70">Writing your guide… {elapsed}s{elapsed > 20 ? " · Gemini is busy, trying a backup model" : ""}</span>
-          </div>
-          <div className="space-y-3 rounded-xl border border-text/10 p-5">
-            {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-text/[0.05]" />)}
-          </div>
-        </section>
-      )}
-
-      {err && !loading && (
-        <section className="mt-4 rounded-xl border border-warn/30 bg-shell p-5">
-          <p className="text-[14px] text-warn">{err}</p>
-          <div className="mt-3"><Button size="sm" variant="secondary" onClick={load}>Try again</Button></div>
-        </section>
-      )}
-
-      {g && !loading && (
-        <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          {/* 3D follows the steps */}
-          <div className="relative flex min-h-[560px] flex-col overflow-hidden rounded-xl border border-text/10 bg-well">
-            <div className="relative flex-1">
-              <div className="absolute inset-0">
-                <PartsModel3D teardown={td} explode={done ? 0.6 : 0} selected={null} show={ALL} focusIds={focusIds} removedIds={removedIds} onPick={() => {}} />
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pb-4">
+          {g && (
+            <div className="step">
+              <div className="facts-row">
+                <span>Difficulty <b className="ml-1 inline-flex align-middle"><Dots n={DIFF[g.difficulty] ?? 2} /></b></span>
+                <span>About <b>{g.minutes} min</b></span>
+                <span><b>{n}</b> steps</span>
               </div>
-              <div key={idx} className="rise pointer-events-none absolute left-4 top-4 rounded-lg border border-text/10 bg-shell/85 px-3 py-2 backdrop-blur">
-                <div className="font-mono text-[11px] text-cu">{done ? "done" : `step ${idx + 1} of ${n}`}</div>
-                <div className="text-[14px] font-medium">{done ? "Everything sorted" : g.steps[idx].title}</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 border-t border-text/[0.07] px-4 py-3">
-              <Button size="sm" variant="secondary" onClick={() => setIdx((i) => Math.max(0, i - 1))} disabled={idx === 0}>Back</Button>
-              <div className="flex flex-1 items-center gap-1">
-                {Array.from({ length: n + 1 }).map((_, i) => (
-                  <button key={i} type="button" onClick={() => setIdx(i)} aria-label={i < n ? `Step ${i + 1}` : "Done"}
-                    className={`h-1.5 flex-1 rounded-full transition-colors ${i < idx ? "bg-cu" : i === idx ? "bg-ink" : "bg-text/15"}`} />
-                ))}
-              </div>
-              {done
-                ? <Button size="sm" href="#/app/place" arrow>Drop it off</Button>
-                : <Button size="sm" onClick={() => setIdx((i) => Math.min(n, i + 1))} arrow>{idx === n - 1 ? "Finish" : "Next step"}</Button>}
-            </div>
-          </div>
-
-          {/* the steps */}
-          <ol className="flex max-h-[640px] flex-col overflow-y-auto rounded-xl border border-text/10 bg-raise/40">
-            {g.steps.map((st, i) => {
-              const open = i === idx;
-              const parts = freed(st.partIds);
-              return (
-                <li key={i} className="border-b border-text/[0.06]">
-                  <button type="button" onClick={() => setIdx(i)} className={`flex w-full items-start gap-3 px-5 py-3 text-left transition-colors ${open ? "bg-text/[0.05]" : "hover:bg-text/[0.03]"}`}>
-                    <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] ${i < idx ? "bg-cu text-shell" : open ? "bg-ink text-shell" : "bg-text/10 text-text/60"}`}>{i < idx ? "✓" : i + 1}</span>
-                    <span className={`text-[14px] ${open ? "font-medium text-text" : "text-text/75"}`}>{st.title}</span>
-                  </button>
-                  <div className="expand" data-open={open}>
-                    <div>
-                      <div className="space-y-2.5 px-5 pb-4 pl-14 text-[14px] leading-relaxed">
-                        <p className="text-text/80">{st.instruction}</p>
-                        {parts.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                            <span className="text-text/40">Comes free:</span>
-                            {parts.map((p) => (
-                              <span key={p.id} className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 ring-1 ring-text/10">
-                                <span className="h-1.5 w-1.5 rounded-full" style={{ background: FATE[p.fate].color }} />
-                                {p.name} <span className="text-text/40">· {FATE[p.fate].label.toLowerCase()}</span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                        {st.tip && <p className="text-[13px] text-ok/90"><span className="text-text/40">Tip · </span>{st.tip}</p>}
-                        {st.warning && <p className="rounded-md border border-warn/25 bg-warn/[0.06] px-3 py-2 text-[13px] text-warn/95">{st.warning}</p>}
-                      </div>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-            <li>
-              <button type="button" onClick={() => setIdx(n)} className={`flex w-full items-start gap-3 px-5 py-3 text-left ${done ? "bg-text/[0.05]" : "hover:bg-text/[0.03]"}`}>
-                <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] ${done ? "bg-ink text-shell" : "bg-text/10 text-text/60"}`}>✓</span>
-                <span className={`text-[14px] ${done ? "font-medium" : "text-text/75"}`}>Sort it and drop it off</span>
-              </button>
-              <div className="expand" data-open={done}>
+              {g.tools.length > 0 && (
                 <div>
-                  <div className="space-y-3 px-5 pb-5 pl-14">
-                    <p className="text-[14px] leading-relaxed text-text/80">{g.finish}</p>
-                    <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-text/10 bg-text/10">
-                      {(["reuse", "recycle", "hazardous"] as Fate[]).map((f) => (
-                        <div key={f} className="bg-shell/80 px-3 py-2">
-                          <div className="font-display text-[24px] leading-none" style={{ color: FATE[f].color }}>{td.parts.filter((p) => p.fate === f).length}</div>
-                          <div className="mt-1 text-[11px] text-text/55">{FATE[f].label}</div>
+                  <p className="mb-1.5 text-[12px] font-medium text-muted">Tools</p>
+                  <div className="facts-row">{g.tools.map((t) => <span key={t}>{t}</span>)}</div>
+                </div>
+              )}
+              <div className="verdict !gap-1.5" style={tone("#facc15")}>
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-warn"><Icon name="warn" className="h-3.5 w-3.5" />Safety first</span>
+                {g.safety.map((x) => <span key={x} className="text-[12.5px] leading-snug text-[#d4d4d8]">{x}</span>)}
+                <span className="text-[12.5px] leading-snug text-muted">You can stop at any step: drop-offs take whole devices too.</span>
+              </div>
+              {!g.safeToOpen && (
+                <div className="verdict !gap-1" style={tone("#facc15")}>
+                  <span className="text-[14px] font-semibold text-warn">Don't open this one</span>
+                  <span className="text-[12.5px] leading-snug text-[#d4d4d8]">{g.stopReason || "It has parts that are dangerous to handle at home."} Do the safe steps below, then take it whole to the Halton depot.</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {loading && [0, 1, 2, 3, 4].map((i) => <div key={i} className="step h-16 animate-pulse" />)}
+
+          {g && g.steps.map((st, i) => {
+            const open = i === idx;
+            const parts = freed(st.partIds);
+            return (
+              <div key={i} className={`step !gap-0 transition-opacity ${open ? "" : "!bg-transparent opacity-80 hover:opacity-100"}`}>
+                <button type="button" onClick={() => setIdx(i)} className="flex items-center gap-3 text-left">
+                  <span className={`step-n ${i < idx ? "!bg-cu !text-shell" : i === idx ? "" : "dim"}`}>{i < idx ? "✓" : i + 1}</span>
+                  <span className={`text-[14px] ${open ? "font-semibold" : "text-[#d4d4d8]"}`}>{st.title}</span>
+                </button>
+                <div className="expand" data-open={open}>
+                  <div>
+                    <div className="flex flex-col gap-2.5 pl-[34px] pt-2.5">
+                      <p className="text-[13.5px] leading-relaxed text-[#d4d4d8]">{st.instruction}</p>
+                      {parts.length > 0 && (
+                        <div className="facts-row">
+                          {parts.map((p) => (
+                            <span key={p.id} className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: FATE[p.fate].color }} />{p.name} <b style={{ color: FATE[p.fate].color }}>{FATE[p.fate].label.toLowerCase()}</b></span>
+                          ))}
                         </div>
-                      ))}
+                      )}
+                      {st.tip && <div className="verdict" style={tone("#4ade80")}><span className="text-[12.5px] leading-snug text-[#d4d4d8]"><b className="text-ok">Tip · </b>{st.tip}</span></div>}
+                      {st.warning && <div className="verdict" style={tone("#facc15")}><span className="text-[12.5px] leading-snug text-warn">{st.warning}</span></div>}
                     </div>
-                    <Button size="sm" href="#/app/place" arrow>Find drop-offs</Button>
                   </div>
                 </div>
               </div>
-            </li>
-          </ol>
-        </section>
-      )}
+            );
+          })}
+
+          {g && (
+            <div className={`step !gap-0 ${done ? "" : "!bg-transparent opacity-80 hover:opacity-100"}`}>
+              <button type="button" onClick={() => setIdx(n)} className="flex items-center gap-3 text-left">
+                <span className={`step-n ${done ? "" : "dim"}`}>✓</span>
+                <span className={`text-[14px] ${done ? "font-semibold" : "text-[#d4d4d8]"}`}>Sort it and drop it off</span>
+              </button>
+              <div className="expand" data-open={done}>
+                <div>
+                  <div className="flex flex-col gap-2.5 pl-[34px] pt-2.5">
+                    <p className="text-[13.5px] leading-relaxed text-[#d4d4d8]">{g.finish}</p>
+                    <div className="share-bar">{FATES.map((f) => <i key={f} style={{ width: `${(td.parts.filter((p) => p.fate === f).length / Math.max(1, td.parts.length)) * 100}%`, background: FATE[f].color }} />)}</div>
+                    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
+                      {FATES.map((f) => <li key={f} className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: FATE[f].color }} />{FATE[f].label} {td.parts.filter((p) => p.fate === f).length}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-3.5">
+          <span className="min-w-0 truncate text-[12.5px] text-muted">{g ? (g.source === "sample" ? "Sample guide" : `Written by ${g.model ?? "Gemini"}`) : "Use ← → to move between steps."}</span>
+          <Button size="sm" variant={done ? "primary" : "secondary"} href="#/app/place" arrow>Drop-off map</Button>
+        </footer>
+      </aside>
     </div>
   );
 }

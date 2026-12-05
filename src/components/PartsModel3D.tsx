@@ -9,7 +9,7 @@ import { baseMaterial, buildPart, contactShadow, kindOf, roundedPlate } from "./
   An exploded, realistic-looking 3D teardown built from Gemini's part list. Each part is modelled by
   type (screen, board, battery, lens, cable...) in the same style as the home-page phone, then the
   parts separate in layers along the device's thinnest side. Fate shows as a soft tint and coloured
-  labels; "colour by fate" paints each part fully green / copper / amber.
+  labels; "colour by fate" paints each part fully green / orange / yellow.
 */
 
 /** Imperative camera moves, used by the hand controls. */
@@ -55,7 +55,7 @@ export function PartsModel3D(props: Props) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     const key = new THREE.DirectionalLight(0xffffff, 1.3); key.position.set(6, 10, 8); scene.add(key);
-    const rim = new THREE.PointLight(0xd98c5f, 90, 80); rim.position.set(-10, 4, -8); scene.add(rim);
+    const rim = new THREE.PointLight(0xf0743e, 90, 80); rim.position.set(-10, 4, -8); scene.add(rim);
     const fill = new THREE.PointLight(0x8899ff, 35, 80); fill.position.set(10, -6, 6); scene.add(fill);
 
     // scale so the longest side is 10 units

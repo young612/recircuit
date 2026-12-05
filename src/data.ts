@@ -109,9 +109,9 @@ export const DROPOFFS: Dropoff[] = [
 ];
 
 export const DROP_KIND: Record<DropKind, { label: string; color: string }> = {
-  municipal: { label: "Municipal depot", color: "#d98c5f" },
-  retail: { label: "Store drop-off", color: "#ededee" },
-  donate: { label: "Donate for reuse", color: "#9cc7a4" },
+  municipal: { label: "Municipal depot", color: "#f0743e" },
+  retail: { label: "Store drop-off", color: "#ececec" },
+  donate: { label: "Donate for reuse", color: "#4ade80" },
 };
 
 export const CHECKED_ON = "Dec 5, 2026";

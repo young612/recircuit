@@ -79,7 +79,7 @@ function canvasTex(key: string, size: number, paint: (g: CanvasRenderingContext2
 
 const pcbTex = () => canvasTex("pcb", 512, (g, s) => {
   g.fillStyle = "#0f1a14"; g.fillRect(0, 0, s, s);
-  g.strokeStyle = "rgba(217,140,95,.7)"; g.lineWidth = 2.2; g.lineJoin = "round";
+  g.strokeStyle = "rgba(240,116,62,.7)"; g.lineWidth = 2.2; g.lineJoin = "round";
   let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < 60; i++) {
     let x = Math.round(rnd() * 32) * 16, y = Math.round(rnd() * 32) * 16;
@@ -91,9 +91,9 @@ const pcbTex = () => canvasTex("pcb", 512, (g, s) => {
       g.lineTo(x, y);
     }
     g.stroke();
-    g.fillStyle = "#e0b25b"; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#facc15"; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
   }
-  g.fillStyle = "rgba(237,237,238,.35)";
+  g.fillStyle = "rgba(236,236,236,.35)";
   for (let i = 0; i < 40; i++) g.fillRect(rnd() * s, rnd() * s, 10, 3);
 });
 
@@ -115,8 +115,8 @@ const grilleTex = () => canvasTex("grille", 256, (g, s) => {
 const batteryTex = () => canvasTex("battery", 512, (g, s) => {
   g.fillStyle = "#9b9ca4"; g.fillRect(0, 0, s, s);
   g.fillStyle = "#1c1c22"; g.fillRect(s * 0.12, s * 0.3, s * 0.76, s * 0.4);
-  g.fillStyle = "#e0b25b"; g.font = `bold ${s * 0.07}px Geist, sans-serif`; g.fillText("Li-ion", s * 0.18, s * 0.44);
-  g.fillStyle = "rgba(237,237,238,.7)"; g.font = `${s * 0.045}px Geist Mono, monospace`;
+  g.fillStyle = "#facc15"; g.font = `bold ${s * 0.07}px Inter, system-ui, -apple-system, sans-serif`; g.fillText("Li-ion", s * 0.18, s * 0.44);
+  g.fillStyle = "rgba(236,236,236,.7)"; g.font = `${s * 0.045}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
   g.fillText("3.85V  ·  DO NOT PUNCTURE", s * 0.18, s * 0.55); g.fillText("RECYCLE AT A DEPOT", s * 0.18, s * 0.63);
 });
 

@@ -32,9 +32,9 @@ export interface Teardown {
 }
 
 export const FATE: Record<Fate, { label: string; color: string; hint: string }> = {
-  reuse: { label: "Reuse", color: "#9cc7a4", hint: "Works as-is in a new build" },
-  recycle: { label: "Recycle", color: "#d98c5f", hint: "Certified e-waste drop-off" },
-  hazardous: { label: "Hazardous", color: "#e0b25b", hint: "Handle with care, municipal depot" },
+  reuse: { label: "Reuse", color: "#4ade80", hint: "Works as-is in a new build" },
+  recycle: { label: "Recycle", color: "#f0743e", hint: "Certified e-waste drop-off" },
+  hazardous: { label: "Hazardous", color: "#facc15", hint: "Handle with care, municipal depot" },
 };
 
 const clamp = (v: unknown, lo: number, hi: number, def: number) => {

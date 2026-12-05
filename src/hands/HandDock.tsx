@@ -109,10 +109,10 @@ function Dock({ mode, controls, onCapture }: { mode: DockMode; controls: Mutable
 
   if (!on) {
     return (
-      <button type="button" onClick={() => toggle(true)}
-        className="fixed bottom-6 right-6 z-[950] flex items-center gap-3 rounded-full border border-text/12 bg-shell/90 py-2 pl-3 pr-4 text-[13px] shadow-[0_20px_60px_-20px_rgb(0_0_0/.9)] backdrop-blur-md transition-colors hover:border-cu/60">
+      <button type="button" onClick={() => toggle(true)} aria-label="Turn on hand tracking" title="Hand tracking: control the scan and 3D model with your hands"
+        className="glass group fixed bottom-[22px] right-6 z-[950] flex h-12 items-center gap-0 !rounded-full pl-3.5 pr-3.5 text-[13.5px] transition-all hover:gap-2.5 hover:pr-4 lg:right-[444px]">
         <HandIcon />
-        <span><span className="block font-medium">Hand tracking</span><span className="block text-[11px] text-text/50">Turn on the mini camera</span></span>
+        <span className="max-w-0 overflow-hidden whitespace-nowrap font-medium transition-all duration-300 group-hover:max-w-[160px]">Hand tracking</span>
       </button>
     );
   }
@@ -121,28 +121,28 @@ function Dock({ mode, controls, onCapture }: { mode: DockMode; controls: Mutable
   const text = problem || (!camReady ? "Starting camera…" : status === "loading" ? "Loading hand model…" : label || "Show your hand");
 
   return (
-    <div className="fixed bottom-6 right-6 z-[950] w-[280px] overflow-hidden rounded-2xl border border-text/12 bg-shell/92 shadow-[0_30px_80px_-20px_rgb(0_0_0/.95)] backdrop-blur-md">
+    <div className="glass fixed bottom-[22px] right-6 z-[950] w-[280px] overflow-hidden lg:right-[444px]">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <span className="flex items-center gap-2 text-[12px] font-medium">
           <span className={`h-2 w-2 rounded-full ${status === "tracking" ? (hands ? "bg-ok" : "bg-cu via-on") : problem ? "bg-warn" : "bg-text/30"}`} />
           Hand tracking
-          {status === "tracking" && <span className="font-mono text-[10px] text-text/40">{hands} {hands === 1 ? "hand" : "hands"}</span>}
+          {status === "tracking" && <span className="font-mono text-[10px] text-muted">{hands} {hands === 1 ? "hand" : "hands"}</span>}
         </span>
-        <button type="button" onClick={() => toggle(false)} className="text-[11px] text-text/50 hover:text-text">Turn off</button>
+        <button type="button" onClick={() => toggle(false)} className="text-[11px] text-muted hover:text-text">Turn off</button>
       </div>
-      <div className={`relative aspect-[4/3] bg-black ${engaged ? "shadow-[inset_0_0_0_2px_#d98c5f]" : ""}`}>
+      <div className={`relative aspect-[4/3] bg-black ${engaged ? "shadow-[inset_0_0_0_2px_#f0743e]" : ""}`}>
         <video ref={setVideo} autoPlay muted playsInline className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
         <canvas ref={canvas} className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
         {hold && (
           <svg className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2" style={{ left: `${(1 - hold.x) * 100}%`, top: `${hold.y * 100}%` }} viewBox="0 0 64 64">
-            <circle cx="32" cy="32" r="26" fill="rgb(10 10 11 / .35)" stroke="rgb(237 237 238 / .3)" strokeWidth="5" />
-            <circle cx="32" cy="32" r="26" fill="none" stroke="#d98c5f" strokeWidth="5" strokeLinecap="round"
+            <circle cx="32" cy="32" r="26" fill="rgb(23 23 23 / .35)" stroke="rgb(236 236 236 / .3)" strokeWidth="5" />
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#f0743e" strokeWidth="5" strokeLinecap="round"
               strokeDasharray={2 * Math.PI * 26} strokeDashoffset={2 * Math.PI * 26 * (1 - hold.p)} transform="rotate(-90 32 32)" />
           </svg>
         )}
         <span className={`absolute bottom-2 left-2 right-2 rounded-md px-2 py-1 text-[11px] leading-snug ${problem ? "bg-shell/90 text-warn" : engaged ? "bg-cu text-shell" : "bg-shell/80 text-text/85"}`}>{text}</span>
       </div>
-      <p className="px-3 py-2 text-[11px] leading-snug text-text/50">{problem ? "Camera works in Chrome or Edge at localhost, not inside an app's preview pane." : HINT[mode]}</p>
+      <p className="px-3 py-2 text-[11px] leading-snug text-muted">{problem ? "Camera works in Chrome or Edge at localhost, not inside an app's preview pane." : HINT[mode]}</p>
     </div>
   );
 }

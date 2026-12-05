@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircuitBg } from "../components/CircuitBg";
 import { DropoffMap } from "../components/DropoffMap";
 import { HeroScene, type HeroDevice } from "../components/HeroScene";
-import { Button, Logo, Segmented } from "../components/ui";
+import { Button, DotOrb, Logo, Segmented } from "../components/ui";
 
 function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -20,27 +20,15 @@ function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; 
   );
 }
 
-export function Corners() {
-  const c = "absolute h-4 w-4 border-text/30";
-  return (
-    <>
-      <span className={`${c} left-3 top-3 border-l border-t`} />
-      <span className={`${c} right-3 top-3 border-r border-t`} />
-      <span className={`${c} bottom-3 left-3 border-b border-l`} />
-      <span className={`${c} bottom-3 right-3 border-b border-r`} />
-    </>
-  );
-}
-
 /** Headline whose words rise in one by one. */
 function SplitHead({ lines }: { lines: ReactNode[][] }) {
   let k = 0;
   return (
-    <h1 className="font-display text-[54px] leading-[0.95] tracking-tight sm:text-[72px] lg:text-[92px]">
+    <h1 className="text-[44px] font-semibold leading-[1.02] tracking-[-0.04em] sm:text-[60px] lg:text-[72px]">
       {lines.map((words, li) => (
         <span key={li} className="block">
           {words.map((w, wi) => (
-            <span key={wi} className="inline-block overflow-hidden pb-2 align-bottom">
+            <span key={wi} className="inline-block overflow-hidden pb-1 align-bottom">
               <span className="word-in inline-block" style={{ animationDelay: `${120 + k++ * 70}ms` }}>{w}&nbsp;</span>
             </span>
           ))}
@@ -53,7 +41,7 @@ function SplitHead({ lines }: { lines: ReactNode[][] }) {
 const STAGES = [
   { at: 0.16, n: "01", t: "Show it", body: "Point your camera at any old device: a phone, a mouse, a router, a controller." },
   { at: 0.42, n: "02", t: "Identify", body: "Gemini names the device and every part: the ones you can see and the ones almost certainly inside." },
-  { at: 0.68, n: "03", t: "Sort", body: "Each part is marked: green to reuse, copper to recycle, amber when it needs careful handling." },
+  { at: 0.68, n: "03", t: "Sort", body: "Each part is marked: green to reuse, orange to recycle, yellow when it needs careful handling." },
   { at: 0.86, n: "04", t: "Drop off", body: "See exactly where each part goes, with real drop-off locations around Oakville." },
 ];
 
@@ -82,23 +70,23 @@ function Story() {
   return (
     <section ref={wrap} className="relative h-[460vh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70vh] w-[70vh] -translate-x-[10%] -translate-y-1/2 rounded-full bg-cu/[0.10] blur-[120px]" />
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70vh] w-[70vh] -translate-x-[10%] -translate-y-1/2 rounded-full bg-cu/[0.07] blur-[120px]" />
         <div className="relative mx-auto grid h-full max-w-[1280px] grid-rows-[auto_minmax(0,1fr)] px-6 pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:pt-0">
           {/* left: words */}
           <div className="relative z-10 flex flex-col justify-center">
             <div style={{ opacity: intro, transform: `translateY(${(1 - intro) * -30}px)` }} className={intro < 0.02 ? "pointer-events-none" : ""}>
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-text/10 bg-shell/60 px-3 py-1 text-[12px] text-text/60 backdrop-blur">
-                <span className="h-1.5 w-1.5 rounded-full bg-cu via-on" /> Built for Oakville first
-              </div>
-              <SplitHead lines={[["See", "what's", "inside"], [<em key="b" className="text-gradient">before</em>, <em key="y" className="text-gradient">you</em>], [<em key="t" className="text-gradient">toss</em>, <em key="i" className="text-gradient">it.</em>]]} />
-              <p className="fade-in mt-6 max-w-md text-[17px] leading-relaxed text-text/60" style={{ animationDelay: "700ms" }}>
+              <p className="mb-7 inline-flex items-center gap-2 rounded-full bg-white/10 px-[15px] py-[7px] text-[14px] font-medium text-white/90 shadow-[inset_0_0_0_1px_rgb(255_255_255/.2)] backdrop-blur-md">
+                Hack the Ridge 2026 · Oakville, Ontario
+              </p>
+              <SplitHead lines={[["See", "what's", "inside"], [<span key="b" className="text-white/60">before</span>, <span key="y" className="text-white/60">you</span>], [<span key="t" className="text-white/60">toss</span>, <span key="i" className="text-white/60">it.</span>]]} />
+              <p className="fade-in mt-6 max-w-[540px] text-[18px] leading-relaxed text-white/80" style={{ animationDelay: "700ms" }}>
                 Point your camera at any old device. Gemini identifies it and its parts, and a 3D model shows what to reuse, what to recycle and what's hazardous.
               </p>
               <div className="fade-in mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "850ms" }}>
                 <Button size="lg" href="#/app/scan" arrow>Scan a device</Button>
-                <Button size="lg" variant="secondary" href="#city">Drop-off map</Button>
+                <Button size="lg" variant="ghost" className="!bg-black/40 !text-white backdrop-blur-md hover:!bg-black/60" href="#city">Drop-off map</Button>
               </div>
-              <div className="fade-in mt-14 hidden items-center gap-3 text-[13px] text-text/45 lg:flex" style={{ animationDelay: "1100ms" }}>
+              <div className="fade-in mt-14 hidden items-center gap-3 text-[13px] text-muted lg:flex" style={{ animationDelay: "1100ms" }}>
                 <span className="relative h-8 w-5 rounded-full border border-text/25"><span className="wheel-dot absolute left-1/2 top-1.5 h-1.5 w-1 -translate-x-1/2 rounded-full bg-cu" /></span>
                 Scroll to take it apart
               </div>
@@ -108,16 +96,16 @@ function Story() {
             <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2" style={{ opacity: 1 - intro }}>
               <div className="relative pl-10">
                 <div className="absolute left-[7px] top-2 h-[calc(100%-8px)] w-px bg-text/10" />
-                <div className="absolute left-[7px] top-2 w-px bg-cu shadow-[0_0_10px_rgb(217_140_95)] transition-[height] duration-300" style={{ height: `${Math.max(0, Math.min(1, (p - 0.16) / 0.74)) * 100}%` }} />
+                <div className="absolute left-[7px] top-2 w-px bg-cu shadow-[0_0_10px_rgb(240_116_62)] transition-[height] duration-300" style={{ height: `${Math.max(0, Math.min(1, (p - 0.16) / 0.74)) * 100}%` }} />
                 {STAGES.map((s, i) => {
                   const on = i === stage;
                   return (
                     <div key={s.n} className="relative py-4">
-                      <span className={`absolute -left-[37px] top-[26px] h-3 w-3 rounded-full border transition-all duration-500 ${i <= stage ? "border-cu bg-cu shadow-[0_0_12px_rgb(217_140_95)]" : "border-text/25 bg-shell"}`} />
+                      <span className={`absolute -left-[37px] top-[26px] h-3 w-3 rounded-full border transition-all duration-500 ${i <= stage ? "border-cu bg-cu shadow-[0_0_12px_rgb(240_116_62)]" : "border-text/25 bg-shell"}`} />
                       <div className={`transition-all duration-500 ${on ? "opacity-100" : i < stage ? "opacity-35" : "opacity-20"}`}>
-                        <div className="font-mono text-[12px] text-cu">{s.n}</div>
-                        <div className={`font-display leading-none transition-all duration-500 ${on ? "text-[56px]" : "text-[30px]"}`}>{s.t}</div>
-                        <div className={`expand`} data-open={on}><div><p className="max-w-sm pt-3 text-[15px] leading-relaxed text-text/65">{s.body}</p></div></div>
+                        <div className="font-mono text-[12px] text-muted">{s.n}</div>
+                        <div className={`font-display leading-none transition-all duration-500 ${on ? "text-[52px]" : "text-[28px]"}`}>{s.t}</div>
+                        <div className={`expand`} data-open={on}><div><p className="max-w-sm pt-3 text-[16px] leading-relaxed text-[#d4d4d8]">{s.body}</p></div></div>
                       </div>
                     </div>
                   );
@@ -140,9 +128,9 @@ function Story() {
 }
 
 const LEGEND = [
-  { color: "#9cc7a4", t: "Reuse", d: "Parts that still work as-is: screens, cameras, speakers, switches, motors, cables." },
-  { color: "#d98c5f", t: "Recycle", d: "No practical reuse, but full of copper, gold and aluminium. A certified e-waste drop-off recovers them." },
-  { color: "#e0b25b", t: "Hazardous", d: "Batteries and similar parts that must never go in the garbage. The Halton depot takes them." },
+  { color: "#4ade80", t: "Reuse", d: "Parts that still work as-is: screens, cameras, speakers, switches, motors, cables." },
+  { color: "#f0743e", t: "Recycle", d: "No practical reuse, but full of copper, gold and aluminium. A certified e-waste drop-off recovers them." },
+  { color: "#facc15", t: "Hazardous", d: "Batteries and similar parts that must never go in the garbage. The Halton depot takes them." },
 ];
 
 export function Landing() {
@@ -159,62 +147,58 @@ export function Landing() {
       {/* living background */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <CircuitBg />
-        <div className="orb orb-a" />
-        <div className="orb orb-b" />
-        <div className="grain" />
       </div>
 
-      <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled ? "border-b border-text/[0.06] bg-shell/70 backdrop-blur-xl" : "border-b border-transparent"}`}>
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6">
+      <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? "bg-shell/[0.88] backdrop-blur-md" : ""}`}>
+        <div className="mx-auto flex items-center justify-between gap-3 px-[clamp(16px,4vw,32px)] py-3">
           <Logo />
-          <nav className="hidden items-center gap-7 text-[14px] text-text/55 md:flex">
-            <a href="#how" className="hover:text-text">How it sorts</a>
-            <a href="#city" className="hover:text-text">Drop-offs</a>
-            <a href="#/app/scan" className="hover:text-text">Open the app</a>
+          <nav className="flex items-center gap-1 rounded-full p-1 text-[14px] font-medium">
+            <a href="#how" className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">How it sorts</a>
+            <a href="#city" className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">Drop-offs</a>
+            <Button size="sm" href="#/app/scan" arrow className="ml-1">Open the app</Button>
           </nav>
-          <Button size="sm" href="#/app/scan" arrow>Scan a device</Button>
         </div>
       </header>
 
       <main className="relative z-10">
         <Story />
 
-        <section id="how" className="mx-auto max-w-[1280px] px-6 py-24">
+        <section id="how" className="mx-auto flex max-w-[1180px] flex-col items-center gap-14 px-6 pt-28 text-center">
           <Reveal>
-            <h2 className="max-w-2xl font-display text-[52px] leading-[1] tracking-tight md:text-[64px]">Every part gets <em className="text-gradient">a colour.</em></h2>
+            <h2 className="mx-auto max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]">Every part gets a colour. <span className="text-muted">Each one says what's next.</span></h2>
           </Reveal>
-          <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-text/10 bg-text/10 md:grid-cols-3">
+          <div className="grid w-full gap-3 text-left md:grid-cols-3">
             {LEGEND.map((l, i) => (
               <Reveal key={l.t} delay={i * 100} className="h-full">
-                <div className="group h-full bg-shell/80 p-8 backdrop-blur transition-colors hover:bg-[#121215]">
-                  <span className="block h-3 w-3 rounded-full transition-transform duration-300 group-hover:scale-150" style={{ background: l.color, boxShadow: `0 0 18px ${l.color}` }} />
-                  <div className="mt-6 font-display text-[40px] leading-none" style={{ color: l.color }}>{l.t}</div>
-                  <p className="mt-3 text-[14px] leading-relaxed text-text/55">{l.d}</p>
+                <div className="h-full rounded-[22px] bg-raise p-7">
+                  <span className="block h-3 w-3 rounded-full" style={{ background: l.color, boxShadow: `0 0 18px ${l.color}` }} />
+                  <div className="mt-6 text-[34px] font-semibold leading-none tracking-[-0.035em]" style={{ color: l.color }}>{l.t}</div>
+                  <p className="mt-3 text-[15px] leading-relaxed text-muted">{l.d}</p>
                 </div>
               </Reveal>
             ))}
           </div>
         </section>
 
-        <section id="city" className="py-24">
-          <div className="mx-auto max-w-[1280px] px-6">
+        <section id="city" className="pt-28">
+          <div className="mx-auto max-w-[1180px] px-6">
             <Reveal>
               <div className="flex flex-wrap items-end justify-between gap-6">
-                <h2 className="max-w-2xl font-display text-[52px] leading-[1] tracking-tight md:text-[64px]">Whatever's left, <em className="text-gradient">drop it off right.</em></h2>
-                <p className="max-w-sm text-[15px] text-text/55">Real electronics drop-offs around Oakville, from the official Recycle My Electronics finder and Halton Region. Click a pin for hours and directions.</p>
+                <h2 className="max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]">Whatever's left, <span className="text-muted">drop it off right.</span></h2>
+                <p className="max-w-sm text-[15px] text-muted">Real electronics drop-offs around Oakville, from the official Recycle My Electronics finder and Halton Region. Click a pin for hours and directions.</p>
               </div>
             </Reveal>
           </div>
-          <Reveal delay={150} className="mx-auto mt-10 max-w-[1280px] px-6">
+          <Reveal delay={150} className="mx-auto mt-10 max-w-[1180px] px-6">
             <DropoffMap />
           </Reveal>
         </section>
 
-        <section className="relative overflow-hidden py-32">
-          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-cu/[0.13] blur-[130px]" />
-          <Reveal className="relative mx-auto max-w-[1280px] px-6 text-center">
-            <h2 className="mx-auto max-w-3xl font-display text-[60px] leading-[0.98] tracking-tight md:text-[88px]">Got a drawer of <em className="text-gradient">old electronics?</em></h2>
-            <p className="mx-auto mt-5 max-w-md text-[16px] text-text/55">Show us one. In under a minute you'll know what's inside and where every part should go.</p>
+        <section className="relative overflow-hidden pb-8 pt-32">
+                    <Reveal className="relative mx-auto max-w-[1280px] px-6 text-center">
+            <div className="mb-10 flex justify-center"><span className="rounded-[28px] bg-raise px-[26px] py-[34px] shadow-[0_0_0_1px_#333,0_20px_60px_rgb(0_0_0/.25)]"><DotOrb big /></span></div>
+            <h2 className="mx-auto max-w-[18ch] text-[clamp(34px,5vw,56px)] font-semibold leading-[1.05] tracking-[-0.04em]">Got a drawer of old electronics? <span className="text-muted">Show us one.</span></h2>
+            <p className="mx-auto mt-5 max-w-md text-[17px] text-[#d4d4d8]">In under a minute you'll know what's inside and where every part should go.</p>
             <div className="mt-9 flex justify-center gap-3">
               <Button size="lg" href="#/app/scan" arrow>Scan a device</Button>
               <Button size="lg" variant="secondary" href="#/app/place">See drop-off locations</Button>
@@ -223,11 +207,9 @@ export function Landing() {
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-text/[0.06] bg-shell/80 backdrop-blur">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-6 py-6 text-[13px] text-text/40">
-          <Logo small />
-          <span>Suggested uses and sample requests are labelled as such.</span>
-        </div>
+      <footer className="relative z-10 mx-auto mt-24 flex max-w-[1180px] flex-wrap justify-between gap-x-6 gap-y-2 border-t border-raise px-6 pb-10 pt-7 text-[12.5px] text-muted">
+        <p className="m-0">ReCircuit · built in one day at Hack the Ridge 2026. Parts come from Gemini and are estimates; suggested uses and sample requests are labelled as such.</p>
+        <p className="m-0">Drop-offs: Recycle My Electronics, Halton Region · map © OpenStreetMap</p>
       </footer>
     </div>
   );

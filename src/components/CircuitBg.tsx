@@ -84,8 +84,8 @@ export function CircuitBg({ className = "" }: { className?: string }) {
       cv.width = w * dpr; cv.height = h * dpr;
       traces = makeTraces(w, h);
       lens = traces.map(lengths);
-      dim = layer("rgba(237,237,238,0.045)", "rgba(237,237,238,0.08)");
-      lit = layer("rgba(217,140,95,0.55)", "rgba(217,140,95,0.9)");
+      dim = layer("rgba(236,236,236,0.045)", "rgba(236,236,236,0.08)");
+      lit = layer("rgba(240,116,62,0.55)", "rgba(240,116,62,0.9)");
       pulses = Array.from({ length: Math.round(traces.length * 0.35) }, () => ({ t: Math.floor(Math.random() * traces.length), d: Math.random() * 300, v: 40 + Math.random() * 90 }));
     };
 
@@ -104,8 +104,8 @@ export function CircuitBg({ className = "" }: { className?: string }) {
       if (mouse.x > -500) {
         ctx.save();
         const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 220);
-        grad.addColorStop(0, "rgba(217,140,95,0.10)");
-        grad.addColorStop(1, "rgba(217,140,95,0)");
+        grad.addColorStop(0, "rgba(240,116,62,0.10)");
+        grad.addColorStop(1, "rgba(240,116,62,0)");
         ctx.fillStyle = grad;
         ctx.fillRect(mouse.x - 220, mouse.y - 220, 440, 440);
         ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 170, 0, Math.PI * 2); ctx.clip();
@@ -126,7 +126,7 @@ export function CircuitBg({ className = "" }: { className?: string }) {
         for (let k = 0; k < 6; k++) {
           const a = at(tr, L, Math.max(0, Math.min(total, p.d - k * 9)));
           const b = at(tr, L, Math.max(0, Math.min(total, p.d - (k + 1) * 9)));
-          ctx.strokeStyle = `rgba(217,140,95,${0.55 * (1 - k / 6)})`;
+          ctx.strokeStyle = `rgba(240,116,62,${0.55 * (1 - k / 6)})`;
           ctx.lineWidth = 1.6;
           ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
         }
