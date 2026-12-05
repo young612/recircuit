@@ -314,13 +314,14 @@ export function PartsModel3D(props: Props) {
       const hasShell = parts.some((p) => /shell|housing|case|casing|cover|enclosure|body|lid|base/i.test(p.name));
       let usedTop = false, usedBottom = false;
 
+      const shellParts = parts.filter((p) => /^shell/.test(kindOf(p.name, p.material, teardown.body_shape))).length;
       parts.forEach((p, i) => {
         const kind = kindOf(p.name, p.material, teardown.body_shape);
         const mat = baseMaterial(kind === "shell-dome" ? "shell" : kind, p.material);
 
         // shells on a shaped device are cut from the body itself, so they match its real shape
         let role: "top" | "bottom" | null = null;
-        if ((shaped || real) && (kind === "shell" || kind === "shell-dome")) {
+        if ((shaped || real) && /^shell/.test(kind)) {
           role = /base|bottom|under|rear|back|lower/i.test(p.name) ? "bottom" : "top";
           if ((role === "top" && usedTop) || (role === "bottom" && usedBottom)) role = null;
         }
@@ -330,7 +331,9 @@ export function PartsModel3D(props: Props) {
         if (role) {
           if (role === "top") usedTop = true; else usedBottom = true;
           mat.side = THREE.DoubleSide;
-          const geo = real ? real[role] : bodyGeometry(spec, role).applyMatrix4(toDevice);
+          // the only shell part ("Outer Plastic Housing") is the whole body, not an open half
+          const whole = shellParts === 1;
+          const geo = real ? real[whole ? "full" : role] : bodyGeometry(spec, whole ? "full" : role).applyMatrix4(toDevice);
           if (real && realMesh?.map && geo.attributes.uv) { mat.map = realMesh.map; mat.color.set("#ffffff"); }
           const mesh = new THREE.Mesh(geo, mat);
           mesh.userData.id = p.id; mesh.castShadow = true; mesh.receiveShadow = true;

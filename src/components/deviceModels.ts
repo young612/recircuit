@@ -12,7 +12,7 @@ import { batteryTex, grilleTex, kindOf, pcbTex, screenTex, type PartKind } from 
 
 export interface DeviceModel {
   key: "phone" | "mouse" | "laptop" | "case";
-  /** check Gemini's size has the same thin and long axes before using this model */
+  /** check Gemini's size has roughly this model's proportions before using it */
   strict?: boolean;
   /** explode along this axis instead of the thinnest one */
   axis?: 0 | 1 | 2;
@@ -30,8 +30,13 @@ export const MODELS: Record<DeviceModel["key"], DeviceModel> = {
   case: { key: "case", dims: [64, 50, 24], url: "/models/earbuds.glb", axis: 1 },
 };
 
-const thinOf = (d: number[]) => (d[0] <= d[1] && d[0] <= d[2] ? 0 : d[1] <= d[2] ? 1 : 2);
-const longOf = (d: number[]) => (d[0] >= d[1] && d[0] >= d[2] ? 0 : d[1] >= d[2] ? 1 : 2);
+/**
+ * Same kind of object, whichever way round Gemini measured it: compare the sorted proportions
+ * (thin / long and mid / long), allowing about 2x either way. A desk phone is not a smartphone;
+ * a mouse measured on its side is still a mouse. The viewer uses the model's own size and axes.
+ */
+const shapeOf = (d: number[]) => { const s = [...d].sort((a, b) => a - b); return [s[0] / s[2], s[1] / s[2]]; };
+const sameShape = (a: number[], b: number[]) => shapeOf(a).every((r, i) => { const q = r / Math.max(1e-6, shapeOf(b)[i]); return q > 0.5 && q < 2; });
 
 /** The Blender model for this teardown, if there is one whose shape lines up with it. */
 export function modelFor(t: Teardown): DeviceModel | null {
@@ -42,8 +47,7 @@ export function modelFor(t: Teardown): DeviceModel | null {
     : /phone|smartphone|iphone|android|pixel|galaxy/.test(text) && !/headphone|earphone|microphone/.test(text) ? MODELS.phone
     : null;
   if (!m || !m.strict) return m;
-  const d = [t.size.w, t.size.h, t.size.d];
-  return thinOf(d) === thinOf(m.dims) && longOf(d) === longOf(m.dims) ? m : null;
+  return sameShape([t.size.w, t.size.h, t.size.d], m.dims) ? m : null;
 }
 
 export interface ModelNode { obj: THREE.Object3D; kind: string; layer: number; name: string; hint: string[]; pair?: string; outer: boolean; hinge: boolean }
