@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /*
   The device's real body, lofted from a silhouette.
@@ -73,8 +74,35 @@ export function bodyFns(spec: BodySpec) {
     const k = Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(xf)), n)), 1 / n);
     return spec.style === "rounded" ? y0 + baseH + (spec.Ht - baseH) * prof(s) * k : (spec.Ht / 2) * prof(s) * k;
   };
-  const bottomY = (s: number, xf: number) => (spec.style === "rounded" ? y0 : -topY(s, xf));
-  return { halfW, prof, point, topY, bottomY };
+  // a rounded body's base is flat, curling up to the seam at its edge (the lower arc of `point`)
+  const bottomY = (s: number, xf: number) => spec.style === "rounded"
+    ? y0 + baseH * (1 - Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(xf)), n)), 1 / 12))
+    : -topY(s, xf);
+  /** Is a point (loft frame) inside the body? */
+  const contains = (x: number, y: number, z: number) => {
+    const s = z / spec.L + 0.5;
+    if (s <= 0 || s >= 1) return false;
+    const hw = halfW(s);
+    if (Math.abs(x) >= hw) return false;
+    const xf = x / hw;
+    return y < topY(s, xf) && y > bottomY(s, xf);
+  };
+  /** Outward surface normal at station s, section angle a. */
+  const normal = (s: number, a: number) => {
+    const e = 1e-3;
+    const ds = point(Math.min(1, s + e), a).sub(point(Math.max(0, s - e), a));
+    const da = point(s, a + e).sub(point(s, a - e));
+    const nrm = new THREE.Vector3().crossVectors(da, ds).normalize();
+    const p = point(s, a);
+    if (nrm.x * p.x + nrm.y * (p.y - (topY(s, 0) + bottomY(s, 0)) / 2) < 0) nrm.negate();
+    return nrm;
+  };
+  /** The section angle whose surface point sits at sideways fraction xf (upper or lower half). */
+  const angleAt = (xf: number, upper: boolean) => {
+    const a = Math.acos(Math.sign(xf) * Math.pow(Math.min(1, Math.abs(xf)), n / 2));
+    return upper ? a : -a;
+  };
+  return { halfW, prof, point, topY, bottomY, contains, normal, angleAt };
 }
 
 /** Build part of the body: the top half (a shell), the bottom half (a base), or all of it. */
@@ -112,6 +140,37 @@ export function seamGeometry(spec: BodySpec) {
   for (let i = 0; i <= 120; i++) pts.push(point(i / 120, 0));
   for (let i = 120; i >= 0; i--) pts.push(point(i / 120, Math.PI));
   return new THREE.BufferGeometry().setFromPoints(pts);
+}
+
+/**
+ * A shell with real wall thickness: the outer surface, the inner surface `wall` further in, and the rim
+ * along the cut where they meet. Exploded, it reads as a moulded part instead of a paper-thin skin.
+ */
+export function shellGeometry(spec: BodySpec, piece: "top" | "bottom", wall: number) {
+  const outer = bodyGeometry(spec, piece);
+  const inner = bodyGeometry(spec, piece, wall);
+  const ii = inner.index!.array as ArrayLike<number>, flipped: number[] = [];
+  for (let i = 0; i < ii.length; i += 3) flipped.push(ii[i], ii[i + 2], ii[i + 1]); // face into the cavity
+  inner.setIndex(flipped);
+  inner.computeVertexNormals();
+  const o = bodyFns(spec), n = bodyFns({ ...spec, Wd: spec.Wd - wall * 2, Ht: spec.Ht - wall * 2, L: spec.L - wall * 2 });
+  const S = 72, a0 = piece === "bottom" ? Math.PI : 0;
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (const a of [a0, a0 + Math.PI]) {
+    const first = pos.length / 3;
+    for (let i = 0; i <= S; i++) {
+      const s = i / S, po = o.point(s, a), pi = n.point(s, a);
+      pos.push(po.x, po.y, po.z, pi.x, pi.y, pi.z);
+      uv.push(0, s, 1, s);
+      if (i < S) { const k = first + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+  }
+  const rim = new THREE.BufferGeometry();
+  rim.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  rim.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  rim.setIndex(idx);
+  rim.computeVertexNormals();
+  return mergeGeometries([outer, inner, rim])!;
 }
 
 /* default silhouettes when Gemini gives none (stations front → back) */

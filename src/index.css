@@ -176,3 +176,34 @@ input[type="range"].ink-range::-webkit-slider-thumb { width: 18px; height: 18px;
 .chev { transition: transform .25s cubic-bezier(.2,.7,.2,1); }
 [aria-expanded="true"] .chev { transform: rotate(90deg); }
 .thin-scroll { scrollbar-width: thin; scrollbar-color: #333 transparent; }
+
+/* ---------- landing motion ---------- */
+@keyframes header-in { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.header-in { animation: header-in .8s cubic-bezier(.2,.8,.2,1) .15s both; }
+.nav-link { position: relative; }
+.nav-link::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 1px; background: var(--color-cu); transform: scaleX(0); transform-origin: right; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
+.nav-link:hover::after, .nav-link:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+
+/* legend cards: cursor spotlight + lit hairline in the fate's colour (--c) */
+.glow-card { position: relative; overflow: hidden; isolation: isolate; transition: transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .4s; will-change: transform; }
+.glow-card::before, .glow-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.glow-card::before { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--c) 15%, transparent), transparent 60%); }
+.glow-card::after { padding: 1px; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), var(--c), transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.glow-card:hover::before, .glow-card:hover::after { opacity: 1; }
+.glow-card:hover { box-shadow: 0 30px 60px -32px color-mix(in srgb, var(--c) 50%, transparent); }
+.fate-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--c); animation: drop-ring 2.2s ease-out infinite; }
+
+/* device ticker */
+.marquee { mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.marquee-track { animation: marquee 40s linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* closing CTA: orbiting copper ring, floating orb card, breathing aurora */
+@property --ring-a { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.ring-glow::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--ring-a), transparent 0deg 210deg, rgb(240 116 62 / .95) 300deg, #facc15 330deg, transparent 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: ring-spin 4s linear infinite; }
+@keyframes ring-spin { to { --ring-a: 360deg; } }
+.float-y { animation: float-y 6s ease-in-out infinite; }
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.cta-aurora { background: radial-gradient(closest-side, rgb(240 116 62 / .16), transparent), radial-gradient(closest-side at 72% 40%, rgb(250 204 21 / .07), transparent); filter: blur(40px); animation: aurora 12s ease-in-out infinite; }
+@keyframes aurora { 0%, 100% { transform: scale(1) rotate(0deg); opacity: .75; } 50% { transform: scale(1.15) rotate(8deg); opacity: 1; } }

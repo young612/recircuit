@@ -1,22 +1,51 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { CircuitBg } from "../components/CircuitBg";
 import { DropoffMap } from "../components/DropoffMap";
 import { HeroScene, type HeroDevice } from "../components/HeroScene";
 import { Button, DotOrb, Logo, Segmented } from "../components/ui";
 
-function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
+const prefersReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** True from the first time the element scrolls into view. */
+function useInView<T extends Element>(threshold = 0.15) {
+  const [el, setEl] = useState<T | null>(null);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setShown(true), io.disconnect()), { threshold: 0.15 });
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setShown(true), io.disconnect()), { threshold });
     io.observe(el);
     return () => io.disconnect();
-  }, [el]);
+  }, [el, threshold]);
+  return [setEl, shown] as const;
+}
+
+function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+  const [ref, shown] = useInView<HTMLDivElement>();
   return (
-    <div ref={setEl} className={`transition-all duration-1000 ease-[cubic-bezier(.2,.7,.2,1)] ${shown ? "translate-y-0 opacity-100 blur-0" : "translate-y-10 opacity-0 blur-[3px]"} ${className}`} style={{ transitionDelay: `${delay}ms` }}>
+    <div ref={ref} className={`transition-all duration-1000 ease-[cubic-bezier(.2,.7,.2,1)] ${shown ? "translate-y-0 scale-100 opacity-100" : "translate-y-10 scale-[.97] opacity-0 blur-[6px]"} ${className}`} style={{ transitionDelay: `${delay}ms` }}>
       {children}
     </div>
+  );
+}
+
+/** Section heading whose words rise in one by one when it scrolls into view; muted parts are the second clause. */
+function RiseHead({ parts, className = "" }: { parts: { t: string; muted?: boolean }[]; className?: string }) {
+  const [ref, shown] = useInView<HTMLHeadingElement>(0.4);
+  let k = 0;
+  return (
+    <h2 ref={ref} className={className}>
+      {parts.map((part, pi) => (
+        <span key={pi} className={part.muted ? "text-muted" : undefined}>
+          {part.t.split(" ").map((w, wi) => (
+            <span key={wi}>
+              <span className="inline-block overflow-hidden pb-[0.1em] align-bottom">
+                <span className={`inline-block ${shown ? "word-in" : "opacity-0"}`} style={{ animationDelay: `${k++ * 60}ms` }}>{w}</span>
+              </span>{" "}
+            </span>
+          ))}
+        </span>
+      ))}
+    </h2>
   );
 }
 
@@ -133,13 +162,91 @@ const LEGEND = [
   { color: "#facc15", t: "Hazardous", d: "Batteries and similar parts that must never go in the garbage. The Halton depot takes them." },
 ];
 
+/** Legend card: a spotlight in the fate's colour follows the cursor and the card tilts toward it. */
+function GlowCard({ color, children }: { color: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const move = (e: RPointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el || e.pointerType !== "mouse") return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--mx", `${x * 100}%`);
+    el.style.setProperty("--my", `${y * 100}%`);
+    if (!prefersReduced()) el.style.transform = `perspective(900px) rotateX(${(0.5 - y) * 8}deg) rotateY(${(x - 0.5) * 10}deg) translateY(-4px)`;
+  };
+  const leave = () => { if (ref.current) ref.current.style.transform = ""; };
+  return (
+    <div ref={ref} onPointerMove={move} onPointerLeave={leave} className="glow-card h-full rounded-[22px] bg-raise p-7" style={{ "--c": color } as CSSProperties}>
+      <div className="relative">{children}</div>
+    </div>
+  );
+}
+
+/** Wraps a button so it leans toward the cursor. */
+function Magnetic({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const move = (e: RPointerEvent<HTMLSpanElement>) => {
+    const el = ref.current;
+    if (!el || e.pointerType !== "mouse" || prefersReduced()) return;
+    const r = el.getBoundingClientRect();
+    el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.22}px, ${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
+  };
+  const leave = () => { if (ref.current) ref.current.style.transform = ""; };
+  return <span ref={ref} onPointerMove={move} onPointerLeave={leave} className="inline-block transition-transform duration-300 ease-[cubic-bezier(.2,.7,.2,1)]">{children}</span>;
+}
+
+/** A soft copper light that trails the cursor over the circuit background. */
+function CursorGlow() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (prefersReduced() || !window.matchMedia("(pointer: fine)").matches) return;
+    let x = window.innerWidth / 2, y = window.innerHeight / 2, tx = x, ty = y, raf = 0;
+    const move = (e: PointerEvent) => { tx = e.clientX; ty = e.clientY; if (ref.current) ref.current.style.opacity = "1"; };
+    const tick = () => {
+      x += (tx - x) * 0.1; y += (ty - y) * 0.1;
+      if (ref.current) ref.current.style.transform = `translate3d(${x - 320}px, ${y - 320}px, 0)`;
+      raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", move); };
+  }, []);
+  return <div ref={ref} aria-hidden className="pointer-events-none fixed left-0 top-0 z-[1] h-[640px] w-[640px] rounded-full opacity-0 transition-opacity duration-700" style={{ background: "radial-gradient(circle, rgb(240 116 62 / .09), transparent 62%)" }} />;
+}
+
+const DEVICES = ["Old phones", "Wired mice", "Routers", "Game controllers", "Keyboards", "Chargers", "Headphones", "Remotes", "Webcams", "Tablets"];
+
+/** Endless strip of the kinds of things people bring. Two identical copies, each ending in one gap, so -50% loops seamlessly. */
+function Marquee() {
+  const copy = (
+    <div className="flex shrink-0 items-center">
+      {DEVICES.map((d) => (
+        <span key={d} className="flex items-center whitespace-nowrap pr-8 text-[clamp(24px,3.2vw,40px)] font-semibold tracking-[-0.035em] text-text/75">
+          {d}<i className="ml-8 h-2 w-2 rounded-full bg-cu shadow-[0_0_14px_rgb(240_116_62)]" />
+        </span>
+      ))}
+    </div>
+  );
+  return (
+    <div className="marquee mt-28 overflow-hidden py-4" aria-hidden>
+      <div className="marquee-track flex w-max">{copy}{copy}</div>
+    </div>
+  );
+}
+
 export function Landing() {
   const [scrolled, setScrolled] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 20);
+    const on = () => {
+      setScrolled(window.scrollY > 20);
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
+    window.addEventListener("resize", on);
+    return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); };
   }, []);
 
   return (
@@ -148,43 +255,46 @@ export function Landing() {
       <div className="pointer-events-none fixed inset-0 z-0">
         <CircuitBg />
       </div>
+      <CursorGlow />
 
-      <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? "bg-shell/[0.88] backdrop-blur-md" : ""}`}>
+      <header className={`header-in fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? "bg-shell/[0.88] backdrop-blur-md" : ""}`}>
         <div className="mx-auto flex items-center justify-between gap-3 px-[clamp(16px,4vw,32px)] py-3">
           <Logo />
           <nav className="flex items-center gap-1 rounded-full p-1 text-[14px] font-medium">
-            <a href="#how" className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">How it sorts</a>
-            <a href="#city" className="hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">Drop-offs</a>
+            <a href="#how" className="nav-link hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">How it sorts</a>
+            <a href="#city" className="nav-link hidden rounded-full px-3.5 py-[7px] text-text/80 hover:text-text md:block">Drop-offs</a>
             <Button size="sm" href="#/app/scan" arrow className="ml-1">Open the app</Button>
           </nav>
         </div>
+        {/* scroll progress, drawn as a copper trace */}
+        <div ref={bar} aria-hidden className="absolute inset-x-0 bottom-0 h-px origin-left bg-cu shadow-[0_0_10px_rgb(240_116_62)]" style={{ transform: "scaleX(0)" }} />
       </header>
 
       <main className="relative z-10">
         <Story />
 
         <section id="how" className="mx-auto flex max-w-[1180px] flex-col items-center gap-14 px-6 pt-28 text-center">
-          <Reveal>
-            <h2 className="mx-auto max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]">Every part gets a colour. <span className="text-muted">Each one says what's next.</span></h2>
-          </Reveal>
+          <RiseHead className="mx-auto max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]" parts={[{ t: "Every part gets a colour." }, { t: "Each one says what's next.", muted: true }]} />
           <div className="grid w-full gap-3 text-left md:grid-cols-3">
             {LEGEND.map((l, i) => (
-              <Reveal key={l.t} delay={i * 100} className="h-full">
-                <div className="h-full rounded-[22px] bg-raise p-7">
-                  <span className="block h-3 w-3 rounded-full" style={{ background: l.color, boxShadow: `0 0 18px ${l.color}` }} />
+              <Reveal key={l.t} delay={i * 120} className="h-full">
+                <GlowCard color={l.color}>
+                  <span className="fate-dot relative block h-3 w-3 rounded-full" style={{ background: l.color, boxShadow: `0 0 18px ${l.color}` }} />
                   <div className="mt-6 text-[34px] font-semibold leading-none tracking-[-0.035em]" style={{ color: l.color }}>{l.t}</div>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted">{l.d}</p>
-                </div>
+                </GlowCard>
               </Reveal>
             ))}
           </div>
         </section>
 
-        <section id="city" className="pt-28">
+        <Marquee />
+
+        <section id="city" className="pt-20">
           <div className="mx-auto max-w-[1180px] px-6">
             <Reveal>
               <div className="flex flex-wrap items-end justify-between gap-6">
-                <h2 className="max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]">Whatever's left, <span className="text-muted">drop it off right.</span></h2>
+                <RiseHead className="max-w-[16ch] text-[clamp(30px,4.4vw,48px)] font-semibold leading-[1.08] tracking-[-0.035em]" parts={[{ t: "Whatever's left," }, { t: "drop it off right.", muted: true }]} />
                 <p className="max-w-sm text-[15px] text-muted">Real electronics drop-offs around Oakville, from the official Recycle My Electronics finder and Halton Region. Click a pin for hours and directions.</p>
               </div>
             </Reveal>
@@ -195,13 +305,14 @@ export function Landing() {
         </section>
 
         <section className="relative overflow-hidden pb-8 pt-32">
-                    <Reveal className="relative mx-auto max-w-[1280px] px-6 text-center">
-            <div className="mb-10 flex justify-center"><span className="rounded-[28px] bg-raise px-[26px] py-[34px] shadow-[0_0_0_1px_#333,0_20px_60px_rgb(0_0_0/.25)]"><DotOrb big /></span></div>
-            <h2 className="mx-auto max-w-[18ch] text-[clamp(34px,5vw,56px)] font-semibold leading-[1.05] tracking-[-0.04em]">Got a drawer of old electronics? <span className="text-muted">Show us one.</span></h2>
+          <div aria-hidden className="cta-aurora pointer-events-none absolute left-1/2 top-[58%] h-[560px] w-[min(1100px,130vw)] -translate-x-1/2 -translate-y-1/2" />
+          <Reveal className="relative mx-auto max-w-[1280px] px-6 text-center">
+            <div className="mb-10 flex justify-center"><span className="ring-glow float-y relative rounded-[28px] bg-raise px-[26px] py-[34px] shadow-[0_0_0_1px_#333,0_20px_60px_rgb(0_0_0/.25)]"><DotOrb big /></span></div>
+            <RiseHead className="mx-auto max-w-[18ch] text-[clamp(34px,5vw,56px)] font-semibold leading-[1.05] tracking-[-0.04em]" parts={[{ t: "Got a drawer of old electronics?" }, { t: "Show us one.", muted: true }]} />
             <p className="mx-auto mt-5 max-w-md text-[17px] text-[#d4d4d8]">In under a minute you'll know what's inside and where every part should go.</p>
-            <div className="mt-9 flex justify-center gap-3">
-              <Button size="lg" href="#/app/scan" arrow>Scan a device</Button>
-              <Button size="lg" variant="secondary" href="#/app/place">See drop-off locations</Button>
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
+              <Magnetic><Button size="lg" href="#/app/scan" arrow>Scan a device</Button></Magnetic>
+              <Magnetic><Button size="lg" variant="secondary" href="#/app/place">See drop-off locations</Button></Magnetic>
             </div>
           </Reveal>
         </section>

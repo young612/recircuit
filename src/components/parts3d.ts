@@ -15,27 +15,36 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 export type PartKind =
   | "screen" | "battery" | "board" | "camera" | "speaker" | "mic" | "motor" | "fan" | "switch"
   | "cable" | "port" | "wheel" | "shell-dome" | "shell" | "frame" | "antenna" | "capacitor"
-  | "heatsink" | "keys" | "lens" | "stick" | "dpad" | "buttons" | "generic";
+  | "heatsink" | "keys" | "lens" | "stick" | "dpad" | "buttons" | "caps" | "sensor" | "generic";
 
 const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
 
-export function kindOf(name: string, material: string, bodyShape: string): PartKind {
+/** `device` is the device's name and category: some part names mean different things on different devices. */
+export function kindOf(name: string, material: string, bodyShape: string, device = ""): PartKind {
   const n = name.toLowerCase();
   const m = material.toLowerCase();
+  const gamepad = /controller|gamepad|game pad|joypad|joy-con|remote/i.test(device);
   if (has(n, "battery", "cell pack")) return "battery";
   if (has(n, "display", "screen", "lcd", "oled", "touch glass", "touchscreen", "monitor panel")) return "screen";
   if (has(n, "cable", "cord", "wire", "lead")) return "cable";
   if (has(n, "wheel", "encoder", "knob", "dial")) return "wheel";
-  if (has(n, "camera", "webcam")) return "camera";
-  if (has(n, "lens", "prism", "optical sensor", "optical")) return "lens";
+  if (has(n, "camera", "webcam", "image sensor")) return "camera";
+  // "PCB with sensor" is the board; a sensor on its own is a small chip, not a camera lens
+  if (has(n, "pcb", "circuit board", "mainboard", "main board", "motherboard", "logic board")) return "board";
+  if (has(n, "sensor")) return "sensor";
+  if (has(n, "lens", "prism", "optical")) return "lens";
   if (has(n, "speaker", "earpiece", "buzzer", "driver")) return "speaker";
-  if (has(n, "microphone", "mic")) return "mic";
+  if (has(n, "microswitch", "micro switch", "micro-switch")) return "switch"; // not a microphone
+  if (/\bmic(s|rophones?)?\b/.test(n)) return "mic";
   if (has(n, "fan", "blower")) return "fan";
   if (has(n, "motor", "vibrat", "haptic")) return "motor";
+  // the moulded shell, even when its name mentions the buttons moulded into it
+  if (has(n, "shell", "housing", "casing", "enclosure")) return bodyShape === "rounded" && !has(n, "base", "bottom") ? "shell-dome" : "shell";
   // controls on remotes / controllers / gamepads
   if (has(n, "thumbstick", "joystick", "analog stick", "analogue stick", "analog")) return "stick";
   if (has(n, "d-pad", "dpad", "directional pad", "direction pad", "directional button")) return "dpad";
-  if (has(n, "abxy", "face button", "action button") || (has(n, "buttons", "keypad buttons") && !has(n, "left", "right", "click", "mouse", "side", "volume", "power"))) return "buttons";
+  // coloured A/B/X/Y face buttons only on a gamepad; a mouse's DPI or extra buttons are plain switches
+  if (has(n, "abxy", "face button", "action button") || (gamepad && has(n, "buttons", "keypad buttons") && !has(n, "left", "right", "click", "mouse", "side", "volume", "power"))) return "buttons";
   if (has(n, "switch", "button", "trigger")) return "switch";
   if (has(n, "keyboard", "keycap", "keys", "keypad")) return "keys";
   if (has(n, "port", "connector", "jack", "socket", "usb-c", "usb c", "charging")) return "port";
@@ -567,6 +576,29 @@ const builders: Record<PartKind, Build> = {
     });
     return out;
   },
+  caps: (u, v, t, mat) => {
+    // visible buttons on a moulded shell (a mouse's thumb buttons): rounded caps in a row along u
+    const n = Math.max(1, Math.min(3, Math.round(u / (v * 2.6))));
+    const gap = Math.min(u * 0.05, v * 0.25);
+    const w = (u - gap * (n - 1)) / n;
+    const m = mat.clone(); m.color.offsetHSL(0, 0, 0.035);
+    return Array.from({ length: n }, (_, i) => {
+      const cap = M(pillow(w, v, t, Math.min(w, v, t) * 0.48), m);
+      cap.position.x = -u / 2 + w / 2 + i * (w + gap);
+      return cap;
+    });
+  },
+  sensor: (u, v, t) => {
+    // an optical / IR sensor: a small black package with a window, on its clear light-guide lens
+    const s = Math.min(u, v);
+    const lens = M(pillow(u, v, t * 0.45, Math.min(u, v, t) * 0.2), new THREE.MeshPhysicalMaterial({ color: "#dbe7f3", roughness: 0.06, transmission: 0.75, thickness: 0.4, ior: 1.49, clearcoat: 1, transparent: true }));
+    lens.position.z = -t * 0.27;
+    const ic = chip(s * 0.62, s * 0.62, t * 0.5, "OPTICAL");
+    ic.forEach((o) => (o.position.z += t * 0.22));
+    const win = M(new THREE.CircleGeometry(s * 0.1, 32), new THREE.MeshPhysicalMaterial({ color: "#0d1a26", roughness: 0.05, clearcoat: 1 }));
+    win.position.z = t * 0.47 + 0.002;
+    return [lens, ...ic, win];
+  },
   generic: (u, v, t, mat) => [M(pillow(u, v, t, Math.min(u, v, t) * 0.25), mat)],
 };
 
@@ -585,6 +617,14 @@ export function buildPart(id: string, kind: PartKind, size: [number, number, num
   inner.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.id = id; o.castShadow = true; o.receiveShadow = true; } });
   const g = new THREE.Group();
   g.add(inner);
+  return g;
+}
+
+/** Build a part in its canonical frame (u along x, v along y, its face along +z), for callers that orient it themselves. */
+export function buildCanonical(id: string, kind: PartKind, u: number, v: number, t: number, mat: THREE.MeshPhysicalMaterial): THREE.Group {
+  const g = new THREE.Group();
+  builders[kind](u, v, t, mat).forEach((o) => g.add(o));
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.userData.id = id; o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
 
