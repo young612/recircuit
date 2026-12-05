@@ -60,6 +60,7 @@ export function Logo({ small }: { small?: boolean }) {
 /** The quirk: the flow is a copper trace. Each step is a via; finished trace turns copper. */
 export const FLOW = [
   { id: "scan", label: "Scan & identify" },
+  { id: "guide", label: "Take it apart" },
   { id: "place", label: "Drop off" },
 ];
 

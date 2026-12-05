@@ -131,12 +131,85 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
+/* ---------- disassembly guide ---------- */
+
+const GUIDE_PROMPT = (device: string) => `You write safe, step-by-step disassembly guides so people in Ontario can take apart old electronics to reuse working parts and recycle the rest properly.
+
+The device and its parts (ids in brackets) are:
+${device}
+
+Write a guide for a careful beginner with household tools.
+
+SAFETY RULES (follow strictly):
+- If the device has dangerous internals for a beginner (CRT screen, microwave oven, large power supplies or capacitors, mains-voltage internals like PSUs or TVs, anything with a swollen battery, large lithium packs like e-bikes, or laptops whose glued packs must be pried), set safe_to_open to false, explain why in stop_reason, and give only 1 to 3 safe external steps (unplug, remove external batteries or cables, wipe data) ending with "take it whole to a depot".
+- Always start with: unplug / power off; remove removable batteries; back up and wipe personal data if it stores any.
+- Near lithium batteries: plastic tools only, never puncture, bend, heat strongly or cut them. Disconnect the battery connector before touching the board. If a battery is glued and resists, stop and leave it in place for the depot.
+- Never tell people to desolder, cut cables under power, or open sealed high-voltage parts.
+- It is always fine to stop early: depots accept whole devices.
+
+STEPS:
+- 4 to 9 steps, in real disassembly order, from the outside in.
+- Each step: a short title, a plain-language instruction (2 to 3 sentences, mention the exact tool), the part ids that come free in that step (part_ids, may be empty), an optional tip and an optional warning.
+- Use only the ids listed above in part_ids. Every part should come free in some step unless it is unsafe to remove.
+
+Also give: difficulty (easy / medium / hard), estimated minutes, the tools list, 2 to 4 safety notes, and a one-paragraph finish note saying what to do with the reuse, recycle and hazardous piles.
+Plain language, no marketing.`;
+
+const GUIDE_SCHEMA = S("OBJECT", {
+  properties: {
+    safe_to_open: S("BOOLEAN"),
+    stop_reason: S("STRING"),
+    difficulty: S("STRING", { enum: ["easy", "medium", "hard"] }),
+    minutes: S("NUMBER"),
+    tools: S("ARRAY", { items: S("STRING") }),
+    safety: S("ARRAY", { items: S("STRING") }),
+    steps: S("ARRAY", {
+      items: S("OBJECT", {
+        properties: {
+          title: S("STRING"), instruction: S("STRING"),
+          part_ids: S("ARRAY", { items: S("STRING") }),
+          tip: S("STRING"), warning: S("STRING"),
+        },
+        required: ["title", "instruction", "part_ids"],
+      }),
+    }),
+    finish: S("STRING"),
+  },
+  required: ["safe_to_open", "difficulty", "minutes", "tools", "safety", "steps", "finish"],
+});
+
+type GuideReq = { teardown?: { name?: string; model_guess?: string; safety?: string; parts?: { id: string; name: string; fate: string; where: string; material?: string }[] } };
+
+async function handleGuide(req: IncomingMessage, res: ServerResponse, key: string, env: Record<string, string>) {
+  const { teardown } = JSON.parse(await readBody(req, 200_000)) as GuideReq;
+  if (!teardown?.name || !teardown.parts?.length) return send(res, 400, { error: "bad_request", message: "Scan a device first." });
+  const device = [
+    `Device: ${teardown.name}${teardown.model_guess ? ` (${teardown.model_guess})` : ""}`,
+    teardown.safety ? `Known hazards: ${teardown.safety}` : "",
+    ...teardown.parts.map((p) => `- [${p.id}] ${p.name}: ${p.fate}, ${p.where}${p.material ? `, ${p.material}` : ""}`),
+  ].filter(Boolean).join("\n");
+  const models = await modelPool(key, env.GEMINI_MODEL || undefined);
+  const out = await generate(key, models, {
+    contents: [{ role: "user", parts: [{ text: GUIDE_PROMPT(device) }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: GUIDE_SCHEMA, temperature: 0.3 },
+  });
+  if (!out.ok) return send(res, 502, { error: BUSY.has(out.status) ? "busy" : "gemini", message: out.message, model: out.model });
+  const text = out.data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  try { return send(res, 200, { model: out.model, guide: JSON.parse(text) }); }
+  catch { return send(res, 502, { error: "parse", message: "The guide from Gemini wasn't valid JSON. Try again.", model: out.model }); }
+}
+
 export function teardownApi(env: Record<string, string>): Plugin {
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (!req.url?.startsWith("/api/teardown")) return next();
+    const isGuide = req.url?.startsWith("/api/guide");
+    if (!req.url?.startsWith("/api/teardown") && !isGuide) return next();
     if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
     const key = env.GEMINI_API_KEY;
     if (!key) return send(res, 501, { error: "no_key", message: "Add GEMINI_API_KEY to recircuit-web/.env.local and restart the dev server." });
+    if (isGuide) {
+      try { return await handleGuide(req, res, key, env); }
+      catch (e) { return send(res, 500, { error: "server", message: (e as Error).message }); }
+    }
     try {
       const { image } = JSON.parse(await readBody(req)) as { image?: string };
       const m = image?.match(/^data:(image\/[a-z+]+);base64,(.+)$/);

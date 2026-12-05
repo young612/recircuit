@@ -307,7 +307,8 @@ export function Scan() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-text/[0.07] p-4">
                 <span className="text-[12px] text-text/40">{part ? part.name : "Layout is an estimate, not a scan."}</span>
                 <div className="flex gap-2">
-                  <Button size="sm" href="#/app/place" arrow>Where to drop it off</Button>
+                  <Button size="sm" variant="secondary" href="#/app/place">Drop-off map</Button>
+                  <Button size="sm" href="#/app/guide" arrow>Take it apart</Button>
                 </div>
               </div>
             </>

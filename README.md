@@ -21,6 +21,7 @@ npm run dev                  # http://localhost:5173
 | `src/pages/Landing.tsx` | Home page: scroll-driven 3D teardown, live circuit background |
 | `src/pages/Scan.tsx` | Camera / photo → Gemini → 3D parts model |
 | `src/components/PartsModel3D.tsx`, `parts3d.ts` | Realistic exploded 3D parts built from Gemini's part list |
-| `server/teardown.ts` | `/api/teardown`: calls Gemini with a JSON schema, falls back to other models when busy |
+| `src/pages/Guide.tsx`, `src/guide.ts` | "Take it apart": safe step-by-step disassembly guide; the 3D model lifts out each step's parts |
+| `server/teardown.ts` | `/api/teardown` and `/api/guide`: Gemini with JSON schemas, safety rules (refuses CRTs, microwaves, swollen batteries), falls back to other models when busy |
 | `src/pages/Place.tsx`, `src/data.ts` | Drop-off map with sourced locations (Recycle My Electronics, Halton Region) |
 | `src/hands/` | MediaPipe hand tracking: pinch to capture, pinch to rotate / zoom the model |

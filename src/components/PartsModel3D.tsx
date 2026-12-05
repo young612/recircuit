@@ -25,6 +25,9 @@ interface Props {
   selected: string | null;
   show: Record<Fate, boolean>;
   coded?: boolean;
+  /** guided disassembly: parts in the current step lift out and glow, removed parts slide away */
+  focusIds?: string[];
+  removedIds?: string[];
   onPick: (id: string | null) => void;
   controlsRef?: MutableRefObject<ModelControls | null>;
 }
@@ -205,9 +208,12 @@ export function PartsModel3D(props: Props) {
     renderer.domElement.addEventListener("pointerup", onUp);
 
     let e = live.current.explode, raf = 0, codedNow: boolean | null = null;
+    const personal = new Map<string, number>(); // per-part explode, eased
     const tmp = new THREE.Vector3();
     const loop = () => {
-      const { explode, selected, show, coded = false } = live.current;
+      const { explode, selected, show, coded = false, focusIds, removedIds } = live.current;
+      const guided = !!focusIds;
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 380);
       e += (explode - e) * 0.08;
       if (ghost) (ghost.material as THREE.MeshPhysicalMaterial).opacity = 0.12 * (1 - e);
 
@@ -219,17 +225,23 @@ export function PartsModel3D(props: Props) {
 
       const cw = el.clientWidth, ch = el.clientHeight;
       for (const it of items) {
-        it.group.position.copy(it.base).addScaledVector(it.offset, e);
+        const isStep = !!focusIds?.includes(it.id);
+        const isGone = !!removedIds?.includes(it.id);
+        const target = !guided ? e : isGone ? 1.7 : isStep ? 0.75 : explode;
+        const cur = personal.get(it.id) ?? target;
+        const next = cur + (target - cur) * 0.08;
+        personal.set(it.id, next);
+        it.group.position.copy(it.base).addScaledVector(it.offset, guided ? next : e);
         const on = show[it.fate];
-        const focus = selected === it.id || hovered === it.id;
-        const dim = !on || (selected !== null && !focus);
+        const focus = selected === it.id || hovered === it.id || isStep;
+        const dim = !on || (guided ? isGone || (!isStep && (focusIds?.length ?? 0) > 0) : selected !== null && !focus);
         for (const t of it.tinted) {
-          t.mat.opacity = !on ? 0.06 : dim ? 0.3 : 1;
+          t.mat.opacity = !on ? 0.06 : guided && isGone ? 0.14 : dim ? 0.3 : 1;
           t.mat.depthWrite = on && !dim;
-          t.mat.emissiveIntensity = focus ? 0.55 : coded ? 0.18 : 0.05;
+          t.mat.emissiveIntensity = isStep ? 0.35 + 0.45 * pulse : focus ? 0.55 : coded ? 0.18 : 0.05;
         }
         tmp.copy(it.group.position).project(camera);
-        const visible = on && (e > 0.25 || focus) && tmp.z < 1;
+        const visible = on && tmp.z < 1 && (guided ? isStep || hovered === it.id : e > 0.25 || focus);
         it.label.style.opacity = visible ? String(focus ? 1 : Math.min(1, (e - 0.25) * 2.5) * (dim ? 0.35 : 0.9)) : "0";
         it.label.dataset.focus = String(focus);
         if (visible) it.label.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * cw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * ch).toFixed(1)}px)`;

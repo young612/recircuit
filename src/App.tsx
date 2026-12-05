@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Logo, Trace } from "./components/ui";
+import { Guide } from "./pages/Guide";
 import { Landing } from "./pages/Landing";
 import { Place } from "./pages/Place";
 import { Scan } from "./pages/Scan";
@@ -18,7 +19,8 @@ function useHash() {
 export function App() {
   const route = useHash();
   if (!route.startsWith("/app")) return <Landing />;
-  const page = route.split("/")[2] === "place" ? "place" : "scan";
+  const seg = route.split("/")[2];
+  const page = seg === "place" ? "place" : seg === "guide" ? "guide" : "scan";
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-[900] border-b border-text/[0.06] bg-shell/85 backdrop-blur-md">
@@ -31,7 +33,7 @@ export function App() {
         </div>
       </header>
       <main key={page} className="mx-auto max-w-[1280px] px-6 py-10">
-        {page === "scan" ? <Scan /> : <Place />}
+        {page === "scan" ? <Scan /> : page === "guide" ? <Guide /> : <Place />}
       </main>
     </div>
   );
