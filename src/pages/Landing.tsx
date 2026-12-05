@@ -39,7 +39,7 @@ function SplitHead({ lines }: { lines: ReactNode[][] }) {
 }
 
 const STAGES = [
-  { at: 0.16, n: "01", t: "Show it", body: "Point your camera at any old device: a phone, a mouse, a router, a controller." },
+  { at: 0.16, n: "01", t: "Show it", body: "Point your camera at any electronic device. Laptops, chargers, speakers, keyboards, cameras, toys: if it has a circuit, it works." },
   { at: 0.42, n: "02", t: "Identify", body: "Gemini names the device and every part: the ones you can see and the ones almost certainly inside." },
   { at: 0.68, n: "03", t: "Sort", body: "Each part is marked: green to reuse, orange to recycle, yellow when it needs careful handling." },
   { at: 0.86, n: "04", t: "Drop off", body: "See exactly where each part goes, with real drop-off locations around Oakville." },
@@ -118,6 +118,7 @@ function Story() {
           <div className="relative min-h-0">
             <HeroScene progress={progress} device={device} />
             <div className="absolute bottom-8 left-1/2 z-10 -translate-x-1/2">
+              <span className="mb-2 block text-center text-[12px] text-muted">Examples. Scan works on any device.</span>
               <Segmented value={device} onChange={setDevice} options={[{ value: "phone", label: "Old phone" }, { value: "mouse", label: "Wired mouse" }]} />
             </div>
           </div>

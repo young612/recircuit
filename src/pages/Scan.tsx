@@ -137,7 +137,7 @@ export function Scan() {
             <h1 className="mt-8 max-w-xl text-[clamp(34px,4.6vw,52px)] font-semibold leading-[1.04] tracking-[-0.04em]">
               Show us anything with a circuit in it. <span className="text-muted">We'll take it apart.</span>
             </h1>
-            <p className="mt-4 max-w-md text-[16px] leading-relaxed text-[#d4d4d8]">A phone, a mouse, a router, a remote. Whole device in frame, good light. Or drop a photo anywhere here.</p>
+            <p className="mt-4 max-w-md text-[16px] leading-relaxed text-[#d4d4d8]">Any electronic device works: laptops, chargers, speakers, keyboards, cameras, toys, anything with a circuit. Whole device in frame, good light. Or drop a photo anywhere here.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-2.5">
               <Button size="lg" onClick={startCam} arrow><Icon name="camera" />Use camera</Button>
               <Button size="lg" variant="secondary" onClick={() => fileInput.current?.click()}><Icon name="upload" />Upload a photo</Button>
@@ -280,7 +280,7 @@ export function Scan() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
-              No device handy? Try
+              No device handy? Try a sample:
               {(["phone", "mouse"] as const).map((d) => (
                 <button key={d} type="button" onClick={() => useSample(d)} disabled={busy}
                   className="inline-flex items-center gap-1.5 rounded-full bg-shell px-2.5 py-1 text-[#d4d4d8] hover:bg-line hover:text-text disabled:opacity-45">
