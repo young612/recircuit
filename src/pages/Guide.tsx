@@ -4,6 +4,7 @@ import { PartsModel3D } from "../components/PartsModel3D";
 import { Button, DotOrb, Icon } from "../components/ui";
 import { deviceKey, fetchGuide } from "../guide";
 import { useStore } from "../store";
+import { useDeviceMesh } from "../mesh";
 import { FATE, type Fate } from "../teardown";
 
 /*
@@ -18,6 +19,7 @@ const tone = (c: string) => ({ "--c": c }) as CSSProperties;
 export function Guide() {
   const { s, setGuide } = useStore();
   const td = s.teardown;
+  const { mesh } = useDeviceMesh(td?.meshKey);
   const g = td && s.guide && s.guide.forDevice === deviceKey(td) ? s.guide : null;
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
@@ -84,7 +86,7 @@ export function Guide() {
       <section className="relative h-[70vh] min-w-0 overflow-hidden bg-[radial-gradient(ellipse_at_50%_45%,#262626,#1b1b1b_70%)] lg:h-auto">
         {g && !loading && (
           <div className="absolute inset-0">
-            <PartsModel3D teardown={td} explode={done ? 0.6 : 0} selected={null} show={ALL} focusIds={focusIds} removedIds={removedIds} onPick={() => {}} />
+            <PartsModel3D teardown={td} mesh={mesh} explode={done ? 0.6 : 0} selected={null} show={ALL} focusIds={focusIds} removedIds={removedIds} onPick={() => {}} />
           </div>
         )}
 

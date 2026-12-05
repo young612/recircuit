@@ -40,9 +40,11 @@ export function addOutlines(group: THREE.Object3D, thickness: number): Outlines 
   });
   for (const m of meshes) {
     const verts = m.geometry.attributes.position?.count ?? 0;
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 32), edge);
-    lines.raycast = () => {};
-    m.add(lines);
+    if (!m.userData.hullOnly) {
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 32), edge);
+      lines.raycast = () => {};
+      m.add(lines);
+    }
     if (verts > 120) { // main shapes only: the silhouette on tiny details is just noise
       const h = new THREE.Mesh(m.geometry, hull);
       h.raycast = () => {};

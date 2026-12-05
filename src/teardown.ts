@@ -31,6 +31,8 @@ export interface Teardown {
   parts: TPart[];
   source: "gemini" | "sample";
   model?: string;
+  /** where the real 3D mesh from Modly is kept (IndexedDB), if one was made */
+  meshKey?: string;
 }
 
 export const FATE: Record<Fate, { label: string; color: string; hint: string }> = {

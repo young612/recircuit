@@ -11,6 +11,28 @@ import { FATE, type Fate, type Teardown } from "../teardown";
 import { baseMaterial, buildPart, contactShadow, kindOf } from "./parts3d";
 import { bodyFns, bodyGeometry, DEFAULT_SHAPES, isShaped, seamGeometry, type BodySpec, type BodyStyle } from "./body3d";
 import { addOutlines, type Outlines } from "./outline3d";
+import type { DeviceMesh } from "../mesh";
+
+/** Cut a mesh in two along an axis by triangle centre: [top (+), bottom (-)]. */
+function splitMesh(g: THREE.BufferGeometry, axis: number): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const names = ["position", "normal", "uv"].filter((n) => g.attributes[n]);
+  const pos = g.attributes.position.array as ArrayLike<number>;
+  const out = [names.map(() => [] as number[]), names.map(() => [] as number[])];
+  const tris = g.attributes.position.count / 3;
+  for (let t = 0; t < tris; t++) {
+    const c = pos[t * 9 + axis] + pos[t * 9 + 3 + axis] + pos[t * 9 + 6 + axis];
+    const side = c >= 0 ? 0 : 1;
+    names.forEach((n, k) => {
+      const a = g.attributes[n], is = a.itemSize, arr = a.array as ArrayLike<number>;
+      for (let i = t * 3 * is; i < (t + 1) * 3 * is; i++) out[side][k].push(arr[i]);
+    });
+  }
+  return out.map((lists) => {
+    const r = new THREE.BufferGeometry();
+    names.forEach((n, k) => r.setAttribute(n, new THREE.Float32BufferAttribute(lists[k], g.attributes[n].itemSize)));
+    return r;
+  }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+}
 
 /*
   An exploded, realistic-looking 3D teardown built from Gemini's part list. Each part is modelled by
@@ -37,6 +59,8 @@ interface Props {
   removedIds?: string[];
   onPick: (id: string | null) => void;
   controlsRef?: MutableRefObject<ModelControls | null>;
+  /** the real shape from Modly; replaces the estimated body when present */
+  mesh?: DeviceMesh | null;
 }
 
 type Tinted = { mat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial; base: THREE.Color };
@@ -49,7 +73,7 @@ export function PartsModel3D(props: Props) {
 
   useEffect(() => {
     const el = host.current!;
-    const { teardown } = live.current;
+    const { teardown, mesh: realMesh } = live.current;
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio));
     // soft shadows from the key light
@@ -167,6 +191,27 @@ export function PartsModel3D(props: Props) {
     const body = bodyFns(spec);
     const shaped = isShaped(spec);
     reframe(shaped);
+    // ---- the real mesh (Modly), fitted to the device: its thinnest side on the thin axis, longest on the length ----
+    let real: { top: THREE.BufferGeometry; bottom: THREE.BufferGeometry; full: THREE.BufferGeometry } | null = null;
+    if (realMesh) {
+      const g = realMesh.geometry.clone();
+      g.computeBoundingBox();
+      const c = g.boundingBox!.getCenter(new THREE.Vector3());
+      const sz = g.boundingBox!.getSize(new THREE.Vector3());
+      g.translate(-c.x, -c.y, -c.z);
+      const ax = [0, 1, 2].sort((a, b) => sz.getComponent(a) - sz.getComponent(b)); // thin, mid, long
+      const cols = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      cols[ax[0]] = unit(thinAxis); cols[ax[1]] = unit(widAxis); cols[ax[2]] = unit(lenAxis);
+      const rot = new THREE.Matrix4().makeBasis(cols[0], cols[1], cols[2]);
+      if (rot.determinant() < 0) { cols[ax[1]].negate(); rot.makeBasis(cols[0], cols[1], cols[2]); }
+      g.applyMatrix4(rot);
+      // one scale for all axes: the mesh's own proportions are better than a guess from the photo
+      const k = dimsArr[lenAxis] / Math.max(1e-6, sz.getComponent(ax[2]));
+      g.scale(k, k, k);
+      g.computeBoundingSphere();
+      const [top, bottom] = splitMesh(g, thinAxis);
+      real = { top, bottom, full: g };
+    }
     const SURFACE_KINDS = ["wheel", "switch", "camera", "lens", "port", "mic", "stick", "dpad", "buttons"];
 
     // parts, modelled by type
@@ -191,7 +236,7 @@ export function PartsModel3D(props: Props) {
 
       // shells on a shaped device are cut from the body itself, so they match its real shape
       let role: "top" | "bottom" | null = null;
-      if (shaped && (kind === "shell" || kind === "shell-dome")) {
+      if ((shaped || real) && (kind === "shell" || kind === "shell-dome")) {
         role = /base|bottom|under|rear|back|lower/i.test(p.name) ? "bottom" : "top";
         if ((role === "top" && usedTop) || (role === "bottom" && usedBottom)) role = null;
       }
@@ -201,11 +246,15 @@ export function PartsModel3D(props: Props) {
       if (role) {
         if (role === "top") usedTop = true; else usedBottom = true;
         mat.side = THREE.DoubleSide;
-        const mesh = new THREE.Mesh(bodyGeometry(spec, role).applyMatrix4(toDevice), mat);
+        const geo = real ? real[role] : bodyGeometry(spec, role).applyMatrix4(toDevice);
+        if (real && realMesh?.map && geo.attributes.uv) { mat.map = realMesh.map; mat.color.set("#ffffff"); }
+        const mesh = new THREE.Mesh(geo, mat);
         mesh.userData.id = p.id; mesh.castShadow = true; mesh.receiveShadow = true;
+        if (real) mesh.userData.hullOnly = true; // scanned surfaces: silhouette only, edge lines would be noise
         group = new THREE.Group();
         group.add(mesh);
-        if (role === "top") {
+        if (role === "top" && real) topShellGroup = group;
+        else if (role === "top") {
           group.add(new THREE.Line(seamGeometry(spec).applyMatrix4(toDevice), new THREE.LineBasicMaterial({ color: 0x0a0a0c })));
           topShellGroup = group;
         }
@@ -233,7 +282,8 @@ export function PartsModel3D(props: Props) {
         lp.x = hw > sx ? THREE.MathUtils.clamp(lp.x, -hw + sx, hw - sx) : 0;
         const xf = lp.x / Math.max(0.01, body.halfW(st));
         const top = body.topY(st, xf), bot = body.bottomY(st, xf);
-        if (surface) {
+        if (surface && real) lp.y = top - sy * 0.35; // the real surface: no estimated recess
+        else if (surface) {
           lp.y = top - sy * 0.35; // sits in the shell, top showing
           // a dark recess in the shell around it, so it reads as poking through a hole
           const sock = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, maxDim * 0.006, 40), socketMat);
@@ -290,7 +340,7 @@ export function PartsModel3D(props: Props) {
     for (const sock of sockets) (shellGroup ?? scene).add(sock);
 
     // a mouse's top shell: the left/right button split and the line where the buttons end
-    if (shellGroup && /mouse/i.test(teardown.name)) {
+    if (shellGroup && !real && /mouse/i.test(teardown.name)) {
       const frontAt0 = spec.outline[0] <= spec.outline[spec.outline.length - 1]; // the narrow end holds the buttons
       const sFront = frontAt0 ? 0.04 : 0.96, sEnd = frontAt0 ? 0.42 : 0.58;
       const groove = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.6 });
@@ -306,8 +356,13 @@ export function PartsModel3D(props: Props) {
 
     // faint ghost of the real body when Gemini gave no outer shell
     let ghost: THREE.Mesh | null = null;
-    if (shaped ? !usedTop : !hasShell) {
-      ghost = new THREE.Mesh(bodyGeometry(spec, "full").applyMatrix4(toDevice), new THREE.MeshPhysicalMaterial({ color: "#1c1c22", roughness: 0.2, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+    if (real ? !usedTop && !usedBottom : shaped ? !usedTop : !hasShell) {
+      const gm = real
+        ? new THREE.MeshPhysicalMaterial({ color: realMesh?.map ? "#ffffff" : "#2a2a30", map: realMesh?.map ?? null, roughness: 0.42, clearcoat: 0.4, transparent: true, side: THREE.DoubleSide })
+        : new THREE.MeshPhysicalMaterial({ color: "#1c1c22", roughness: 0.2, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+      ghost = new THREE.Mesh(real ? real.full : bodyGeometry(spec, "full").applyMatrix4(toDevice), gm);
+      ghost.castShadow = !!real;
+      ghost.raycast = () => {};
       scene.add(ghost);
     }
 
@@ -360,7 +415,11 @@ export function PartsModel3D(props: Props) {
       const guided = !!focusIds;
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 380);
       e += (explode - e) * 0.08;
-      if (ghost) (ghost.material as THREE.MeshPhysicalMaterial).opacity = 0.12 * (1 - e);
+      if (ghost) {
+        const gm = ghost.material as THREE.MeshPhysicalMaterial;
+        gm.opacity = real ? Math.max(0.08, 1 - e * 1.8) : 0.12 * (1 - e);
+        gm.depthWrite = gm.opacity > 0.9;
+      }
 
       // "colour by fate": repaint once when the toggle changes
       if (codedNow !== coded) {
@@ -416,7 +475,7 @@ export function PartsModel3D(props: Props) {
       renderer.dispose();
       el.removeChild(renderer.domElement);
     };
-  }, [props.teardown]);
+  }, [props.teardown, props.mesh]);
 
   return (
     <div className="relative h-full w-full">
