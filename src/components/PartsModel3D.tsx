@@ -8,7 +8,9 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { FATE, type Fate, type Teardown } from "../teardown";
-import { baseMaterial, buildPart, contactShadow, kindOf, roundedPlate } from "./parts3d";
+import { baseMaterial, buildPart, contactShadow, kindOf } from "./parts3d";
+import { bodyFns, bodyGeometry, DEFAULT_SHAPES, isShaped, seamGeometry, type BodySpec, type BodyStyle } from "./body3d";
+import { addOutlines, type Outlines } from "./outline3d";
 
 /*
   An exploded, realistic-looking 3D teardown built from Gemini's part list. Each part is modelled by
@@ -88,6 +90,10 @@ export function PartsModel3D(props: Props) {
     // look across the explode axis (not down it) so the layers fan out on screen
     const view = thinAxis === 2 ? new THREE.Vector3(1.25, 0.45, 0.7) : thinAxis === 1 ? new THREE.Vector3(1, 0.32, 1.1) : new THREE.Vector3(0.6, 0.45, 1.25);
     camera.position.copy(view.normalize().multiplyScalar(maxDim * 3.1));
+    const reframe = (shapedBody: boolean) => {
+      if (!shapedBody || thinAxis !== 2) return;
+      camera.position.copy(new THREE.Vector3(0.55, 0.62, 1.2).normalize().multiplyScalar(maxDim * 2.9));
+    };
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.autoRotate = true;
@@ -140,8 +146,34 @@ export function PartsModel3D(props: Props) {
     sc.left = sc.bottom = -maxDim * 1.6; sc.right = sc.top = maxDim * 1.6; sc.near = 0.1; sc.far = maxDim * 6;
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
 
+    // ---- the device's real body, lofted from its silhouette (see body3d.ts) ----
+    // loft frame: X = width, Y = thickness (the thin axis), Z = length
+    const dimsArr = [W, H, D];
+    const others = [0, 1, 2].filter((a) => a !== thinAxis);
+    const lenAxis = dimsArr[others[0]] >= dimsArr[others[1]] ? others[0] : others[1];
+    const widAxis = others.find((a) => a !== lenAxis)!;
+    const unit = (a: number) => new THREE.Vector3(a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0);
+    const ex = unit(widAxis), ey = unit(thinAxis), ez = unit(lenAxis);
+    if (new THREE.Vector3().crossVectors(ex, ey).dot(ez) < 0) ex.negate();
+    const toDevice = new THREE.Matrix4().makeBasis(ex, ey, ez);
+    const toLoft = toDevice.clone().invert();
+    const styles: BodyStyle[] = ["rounded", "slab", "box", "cylinder"];
+    const style: BodyStyle = styles.includes(teardown.body_shape as BodyStyle) ? (teardown.body_shape as BodyStyle) : "box";
+    const spec: BodySpec = {
+      L: dimsArr[lenAxis], Wd: dimsArr[widAxis], Ht: dimsArr[thinAxis], style,
+      outline: teardown.outline?.length ? teardown.outline : DEFAULT_SHAPES[style].outline,
+      profile: teardown.profile?.length ? teardown.profile : DEFAULT_SHAPES[style].profile,
+    };
+    const body = bodyFns(spec);
+    const shaped = isShaped(spec);
+    reframe(shaped);
+    const SURFACE_KINDS = ["wheel", "switch", "camera", "lens", "port", "mic", "stick", "dpad", "buttons"];
+
     // parts, modelled by type
-    type Item = { id: string; fate: Fate; group: THREE.Group; base: THREE.Vector3; offset: THREE.Vector3; label: HTMLDivElement; tinted: Tinted[] };
+    type Item = { id: string; fate: Fate; group: THREE.Group; base: THREE.Vector3; offset: THREE.Vector3; label: HTMLDivElement; tinted: Tinted[]; outlines: Outlines };
+    const sockets: THREE.Mesh[] = []; // dark recesses where parts poke through the top shell
+    const socketMat = new THREE.MeshBasicMaterial({ color: "#050506" });
+    let topShellGroup: THREE.Group | null = null;
     const items: Item[] = [];
     const pickables: THREE.Object3D[] = [];
     const parts = teardown.parts;
@@ -151,22 +183,83 @@ export function PartsModel3D(props: Props) {
     const rank = new Map(order.map((i, r) => [i, r]));
     const gap = maxDim * 0.17;
     const hasShell = parts.some((p) => /shell|housing|case|casing|cover|enclosure|body|lid|base/i.test(p.name));
+    let usedTop = false, usedBottom = false;
 
     parts.forEach((p, i) => {
-      const size: [number, number, number] = [Math.max(0.12, p.w * W), Math.max(0.12, p.h * H), Math.max(0.08, p.d * D)];
       const kind = kindOf(p.name, p.material, teardown.body_shape);
-      const mat = baseMaterial(kind, p.material);
-      const group = buildPart(p.id, kind, size, mat);
-      const base = new THREE.Vector3(p.x * W, p.y * H, p.z * D);
+      const mat = baseMaterial(kind === "shell-dome" ? "shell" : kind, p.material);
+
+      // shells on a shaped device are cut from the body itself, so they match its real shape
+      let role: "top" | "bottom" | null = null;
+      if (shaped && (kind === "shell" || kind === "shell-dome")) {
+        role = /base|bottom|under|rear|back|lower/i.test(p.name) ? "bottom" : "top";
+        if ((role === "top" && usedTop) || (role === "bottom" && usedBottom)) role = null;
+      }
+
+      let group: THREE.Group;
+      let base: THREE.Vector3;
+      if (role) {
+        if (role === "top") usedTop = true; else usedBottom = true;
+        mat.side = THREE.DoubleSide;
+        const mesh = new THREE.Mesh(bodyGeometry(spec, role).applyMatrix4(toDevice), mat);
+        mesh.userData.id = p.id; mesh.castShadow = true; mesh.receiveShadow = true;
+        group = new THREE.Group();
+        group.add(mesh);
+        if (role === "top") {
+          group.add(new THREE.Line(seamGeometry(spec).applyMatrix4(toDevice), new THREE.LineBasicMaterial({ color: 0x0a0a0c })));
+          topShellGroup = group;
+        }
+        base = new THREE.Vector3();
+      } else {
+        // fit the part inside the body: shrink it if it's too big, keep it within the outline,
+        // and put visible top parts (wheel, buttons, lens) on the surface so they poke through
+        const size: [number, number, number] = [Math.max(0.12, p.w * W), Math.max(0.12, p.h * H), Math.max(0.08, p.d * D)];
+        const lp = new THREE.Vector3(p.x * W, p.y * H, p.z * D).applyMatrix4(toLoft);
+        const ls = { x: size[widAxis], y: size[thinAxis], z: size[lenAxis] };
+        const sAt = (z: number) => Math.min(0.97, Math.max(0.03, z / spec.L + 0.5));
+        let st = sAt(lp.z);
+        const hw0 = body.halfW(st) * 0.88;
+        const room0 = body.topY(st, 0) - body.bottomY(st, 0);
+        const surface = SURFACE_KINDS.includes(kind) && p.where === "visible" && lp.y > 0;
+        let scale = 1;
+        if (ls.x > hw0 * 2) scale = Math.min(scale, (hw0 * 2) / ls.x);
+        if (ls.z > spec.L * 0.9) scale = Math.min(scale, (spec.L * 0.9) / ls.z);
+        if (!surface && ls.y > room0 * 0.85) scale = Math.min(scale, (room0 * 0.85) / ls.y);
+        scale = Math.max(0.12, scale);
+        const sx = (ls.x * scale) / 2, sy = (ls.y * scale) / 2, sz = (ls.z * scale) / 2;
+        lp.z = THREE.MathUtils.clamp(lp.z, -spec.L * 0.47 + sz, spec.L * 0.47 - sz);
+        st = sAt(lp.z);
+        const hw = body.halfW(st) * 0.88;
+        lp.x = hw > sx ? THREE.MathUtils.clamp(lp.x, -hw + sx, hw - sx) : 0;
+        const xf = lp.x / Math.max(0.01, body.halfW(st));
+        const top = body.topY(st, xf), bot = body.bottomY(st, xf);
+        if (surface) {
+          lp.y = top - sy * 0.35; // sits in the shell, top showing
+          // a dark recess in the shell around it, so it reads as poking through a hole
+          const sock = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, maxDim * 0.006, 40), socketMat);
+          sock.scale.set(Math.max(sx, maxDim * 0.02) * 1.3, 1, Math.max(sz, maxDim * 0.02) * 1.3);
+          sock.position.set(lp.x, top + maxDim * 0.002, lp.z);
+          sock.updateMatrix();
+          sock.geometry.applyMatrix4(sock.matrix);
+          sock.position.set(0, 0, 0); sock.scale.set(1, 1, 1); sock.updateMatrix();
+          sock.geometry.applyMatrix4(toDevice);
+          sock.userData.noOutline = true;
+          sockets.push(sock);
+        }
+        else lp.y = top - sy > bot + sy ? THREE.MathUtils.clamp(lp.y, bot + sy, top - sy) : (top + bot) / 2;
+        base = lp.applyMatrix4(toDevice);
+        group = buildPart(p.id, kind, [size[0] * scale, size[1] * scale, size[2] * scale], mat);
+      }
       group.position.copy(base);
       scene.add(group);
       group.traverse((o) => { if ((o as THREE.Mesh).isMesh) pickables.push(o); });
+      const outlines = addOutlines(group, maxDim * 0.0035);
 
       // exploded offset: layer position along the thin axis, plus a little outward drift
       const offset = new THREE.Vector3();
       const layer = ((rank.get(i) ?? 0) - (parts.length - 1) / 2) * gap;
       offset.setComponent(thinAxis, layer);
-      const drift = new THREE.Vector3(p.x * W, p.y * H, p.z * D).multiplyScalar(0.35);
+      const drift = base.clone().multiplyScalar(0.35);
       drift.setComponent(thinAxis, 0);
       offset.add(drift);
 
@@ -189,22 +282,32 @@ export function PartsModel3D(props: Props) {
       label.style.setProperty("--c", FATE[p.fate].color);
       label.innerHTML = `<span class="pl-dot"></span><span class="pl-text">${p.name.replace(/</g, "&lt;")}</span>`;
       labels.current!.appendChild(label);
-      items.push({ id: p.id, fate: p.fate, group, base, offset, label, tinted });
+      items.push({ id: p.id, fate: p.fate, group, base, offset, label, tinted, outlines });
     });
 
-    // faint ghost of the body when Gemini gave no shell part
-    let ghost: THREE.Mesh | null = null;
-    if (!hasShell) {
-      let g: THREE.BufferGeometry;
-      if (teardown.body_shape === "rounded") g = new THREE.SphereGeometry(0.5, 48, 24).scale(W, H, D);
-      else {
-        // same canonical mapping as the part builders: thickness along the thin axis
-        const [u, v, t] = thinAxis === 0 ? [D, H, W] : thinAxis === 1 ? [W, D, H] : [W, H, D];
-        g = roundedPlate(u, v, t, Math.min(u, v) * 0.14);
-        if (thinAxis === 0) g.rotateY(Math.PI / 2);
-        if (thinAxis === 1) g.rotateX(-Math.PI / 2);
+    // recesses move with the top shell; without a top shell they sit on the ghost body
+    const shellGroup = topShellGroup as THREE.Group | null; // set inside the loop above
+    for (const sock of sockets) (shellGroup ?? scene).add(sock);
+
+    // a mouse's top shell: the left/right button split and the line where the buttons end
+    if (shellGroup && /mouse/i.test(teardown.name)) {
+      const frontAt0 = spec.outline[0] <= spec.outline[spec.outline.length - 1]; // the narrow end holds the buttons
+      const sFront = frontAt0 ? 0.04 : 0.96, sEnd = frontAt0 ? 0.42 : 0.58;
+      const groove = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.6 });
+      const onTop = (st: number, xf: number) => new THREE.Vector3(xf * body.halfW(st), body.topY(st, xf) + maxDim * 0.0015, (st - 0.5) * spec.L);
+      const split = Array.from({ length: 24 }, (_, i) => onTop(sFront + ((sEnd - sFront) * i) / 23, 0));
+      const across = Array.from({ length: 24 }, (_, i) => onTop(sEnd, -0.78 + (1.56 * i) / 23));
+      for (const pts of [split, across]) {
+        const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, maxDim * 0.0028, 6).applyMatrix4(toDevice);
+        const m = new THREE.Mesh(g, groove); m.userData.noOutline = true;
+        shellGroup.add(m);
       }
-      ghost = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: "#1c1c22", roughness: 0.2, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+    }
+
+    // faint ghost of the real body when Gemini gave no outer shell
+    let ghost: THREE.Mesh | null = null;
+    if (shaped ? !usedTop : !hasShell) {
+      ghost = new THREE.Mesh(bodyGeometry(spec, "full").applyMatrix4(toDevice), new THREE.MeshPhysicalMaterial({ color: "#1c1c22", roughness: 0.2, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
       scene.add(ghost);
     }
 
@@ -282,6 +385,9 @@ export function PartsModel3D(props: Props) {
           t.mat.depthWrite = on && !dim;
           t.mat.emissiveIntensity = isStep ? 0.35 + 0.45 * pulse : focus ? 0.55 : coded ? 0.18 : 0.02;
         }
+        const lineK = !on ? 0 : (guided && isGone) || dim ? 0.25 : 1;
+        it.outlines.edge.opacity = 0.32 * lineK;
+        it.outlines.hull.uniforms.opacity.value = 0.9 * lineK;
         tmp.copy(it.group.position).project(camera);
         const visible = on && tmp.z < 1 && (guided ? isStep || hovered === it.id : e > 0.25 || focus);
         it.label.style.opacity = visible ? String(focus ? 1 : Math.min(1, (e - 0.25) * 2.5) * (dim ? 0.35 : 0.9)) : "0";

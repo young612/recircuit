@@ -15,7 +15,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 export type PartKind =
   | "screen" | "battery" | "board" | "camera" | "speaker" | "mic" | "motor" | "fan" | "switch"
   | "cable" | "port" | "wheel" | "shell-dome" | "shell" | "frame" | "antenna" | "capacitor"
-  | "heatsink" | "keys" | "lens" | "generic";
+  | "heatsink" | "keys" | "lens" | "stick" | "dpad" | "buttons" | "generic";
 
 const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
 
@@ -32,6 +32,10 @@ export function kindOf(name: string, material: string, bodyShape: string): PartK
   if (has(n, "microphone", "mic")) return "mic";
   if (has(n, "fan", "blower")) return "fan";
   if (has(n, "motor", "vibrat", "haptic")) return "motor";
+  // controls on remotes / controllers / gamepads
+  if (has(n, "thumbstick", "joystick", "analog stick", "analogue stick", "analog")) return "stick";
+  if (has(n, "d-pad", "dpad", "directional pad", "direction pad", "directional button")) return "dpad";
+  if (has(n, "abxy", "face button", "action button") || (has(n, "buttons", "keypad buttons") && !has(n, "left", "right", "click", "mouse", "side", "volume", "power"))) return "buttons";
   if (has(n, "switch", "button", "trigger")) return "switch";
   if (has(n, "keyboard", "keycap", "keys", "keypad")) return "keys";
   if (has(n, "port", "connector", "jack", "socket", "usb-c", "usb c", "charging")) return "port";
@@ -518,6 +522,50 @@ const builders: Record<PartKind, Build> = {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { mtx.makeTranslation(-u / 2 + (u / cols) * (c + 0.5), -v / 2 + (v / rows) * (r + 0.5), t * 0.15); inst.setMatrixAt(i++, mtx); }
     void mat;
     return [plate, inst];
+  },
+  stick: (u, v, t) => {
+    // a thumbstick: a domed boot, a stem and a cupped rubber cap with a grip ring
+    const r = Math.min(u, v) * 0.48;
+    const rubber = new THREE.MeshPhysicalMaterial({ color: "#1b1b1f", roughness: 0.85, bumpMap: grainTex(), bumpScale: 0.4 });
+    const boot = M(new THREE.SphereGeometry(r * 0.95, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.35), blackPlastic());
+    boot.position.z = -t * 0.45;
+    const stem = M(cyl(r * 0.28, t * 0.6), blackPlastic()); stem.position.z = -t * 0.05;
+    const cap = M(cyl(r * 0.78, t * 0.22, 48), rubber); cap.position.z = t * 0.35;
+    const rim = M(new THREE.TorusGeometry(r * 0.74, r * 0.07, 12, 48), rubber); rim.position.z = t * 0.47;
+    const dish = M(new THREE.SphereGeometry(r * 0.8, 40, 12, 0, Math.PI * 2, 0, 0.6).rotateX(-Math.PI / 2).scale(1, 1, 0.25), new THREE.MeshPhysicalMaterial({ color: "#232328", roughness: 0.75, side: THREE.DoubleSide }));
+    dish.position.z = t * 0.62;
+    return [boot, stem, cap, rim, dish];
+  },
+  dpad: (u, v, t) => {
+    // a cross-shaped directional pad on a shallow round well
+    const m = new THREE.MeshPhysicalMaterial({ color: "#2a2a30", roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+    const arm = Math.min(u, v);
+    const a = M(pillow(arm * 0.92, arm * 0.3, t * 0.6, arm * 0.06), m);
+    const b = M(pillow(arm * 0.3, arm * 0.92, t * 0.6, arm * 0.06), m);
+    const well = M(cyl(arm * 0.52, t * 0.15), new THREE.MeshStandardMaterial({ color: "#111114", roughness: 0.7 })); well.position.z = -t * 0.3;
+    const arrows = [0, 1, 2, 3].map((k) => {
+      const tri = M(new THREE.CircleGeometry(arm * 0.06, 3), new THREE.MeshBasicMaterial({ color: "#55555c" }));
+      const ang = (k * Math.PI) / 2;
+      tri.position.set(Math.cos(ang) * arm * 0.34, Math.sin(ang) * arm * 0.34, t * 0.31);
+      tri.rotation.z = ang;
+      return tri;
+    });
+    return [well, a, b, ...arrows];
+  },
+  buttons: (u, v, t) => {
+    // four round face buttons in a diamond (A / B / X / Y)
+    const r = Math.min(u, v) * 0.17;
+    const colors = ["#3f9a5a", "#c0453c", "#3b6fb5", "#cfb33f"];
+    const spots: [number, number][] = [[0, -0.3], [0.3, 0], [-0.3, 0], [0, 0.3]];
+    const out: THREE.Object3D[] = [];
+    spots.forEach(([x, y], i) => {
+      const cap = M(cyl(r, t * 0.55, 40), new THREE.MeshPhysicalMaterial({ color: colors[i], roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15, transmission: 0.1 }));
+      cap.position.set(x * u, y * v, t * 0.1);
+      const ring = M(new THREE.TorusGeometry(r * 1.08, r * 0.08, 10, 40), new THREE.MeshStandardMaterial({ color: "#121215", roughness: 0.6 }));
+      ring.position.set(x * u, y * v, -t * 0.12);
+      out.push(cap, ring);
+    });
+    return out;
   },
   generic: (u, v, t, mat) => [M(pillow(u, v, t, Math.min(u, v, t) * 0.25), mat)],
 };

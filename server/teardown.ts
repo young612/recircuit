@@ -26,6 +26,13 @@ For every part give:
 - material, a one-sentence why for the fate, one concrete reuse idea (or "none"), and a quick test to check it works (or "none").
 
 size_mm is your best estimate of the whole device's width, height and depth.
+
+SILHOUETTE (important, it is used to build the device's real 3D body):
+Take the device's longest dimension that is NOT its thickness; call it its length. Imagine 9 evenly spaced cross-sections along it, from -0.5 to +0.5 in the same x/y/z coordinates as the parts.
+- outline: 9 numbers, the device's width at each cross-section as a fraction (0 to 1) of its maximum width. A phone is all 1s; a mouse is narrower at the button end and widest near the palm, e.g. [0.62,0.86,0.96,1,1,0.98,0.94,0.86,0.7]; a game controller dips in the middle and widens at the grips.
+- profile: 9 numbers, its thickness/height at each cross-section as a fraction (0 to 1) of its maximum. A phone is all 1s; a mouse rises to a hump near the back, e.g. [0.4,0.62,0.8,0.92,1,0.98,0.9,0.76,0.55].
+- body_shape: "rounded" for smooth, organic, hand-held shapes (mouse, remote, controller, earbuds case); "slab" for flat rectangles (phone, tablet, laptop lid); "box" for boxy things (router, speaker box, console); "cylinder" for round things.
+Keep the parts inside this silhouette, and put visible top parts (buttons, wheels, lenses) at the surface.
 If the photo does not show an electronic device, set is_electronic to false and return an empty parts list.
 Be honest about uncertainty in confidence (0 to 1). Plain language, no marketing.`;
 
@@ -40,6 +47,8 @@ const SCHEMA = S("OBJECT", {
     summary: S("STRING"),
     body_shape: S("STRING", { enum: ["slab", "box", "rounded", "cylinder"] }),
     size_w_mm: S("NUMBER"), size_h_mm: S("NUMBER"), size_d_mm: S("NUMBER"),
+    outline: S("ARRAY", { items: S("NUMBER") }),
+    profile: S("ARRAY", { items: S("NUMBER") }),
     safety: S("STRING"),
     parts: S("ARRAY", {
       items: S("OBJECT", {
