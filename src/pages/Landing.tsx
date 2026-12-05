@@ -14,7 +14,7 @@ function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; 
     return () => io.disconnect();
   }, [el]);
   return (
-    <div ref={setEl} className={`transition-all duration-1000 ease-[cubic-bezier(.2,.7,.2,1)] ${shown ? "translate-y-0 opacity-100 blur-0" : "translate-y-10 opacity-0 blur-[3px]"} ${className}`} style={{ transitionDelay: `${delay}ms` }}>
+    <div ref={setEl} className={`transition-[opacity,transform] duration-1000 ease-[cubic-bezier(.2,.7,.2,1)] ${shown ? "translate-y-0 opacity-100" : "translate-y-10 opacity-0"} ${className}`} style={{ transitionDelay: `${delay}ms` }}>
       {children}
     </div>
   );
@@ -70,7 +70,7 @@ function Story() {
   return (
     <section ref={wrap} className="relative h-[460vh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70vh] w-[70vh] -translate-x-[10%] -translate-y-1/2 rounded-full bg-cu/[0.07] blur-[120px]" />
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[70vh] w-[70vh] -translate-x-[10%] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(240_116_62/0.08)_0%,rgb(240_116_62/0.03)_40%,transparent_70%)]" />
         <div className="relative mx-auto grid h-full max-w-[1280px] grid-rows-[auto_minmax(0,1fr)] px-6 pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:pt-0">
           {/* left: words */}
           <div className="relative z-10 flex flex-col justify-center">

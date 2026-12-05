@@ -111,7 +111,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .hero-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; transition: opacity .2s; will-change: transform; }
 .hl-dot { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 9999px; background: #f0743e; box-shadow: 0 0 0 4px rgb(240 116 62 / .18), 0 0 14px rgb(240 116 62 / .8); }
 .hl-line { width: 46px; height: 1px; background: linear-gradient(90deg, rgb(240 116 62 / .8), rgb(236 236 236 / .25)); }
-.hl-text { display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid rgb(236 236 236 / .1); border-radius: 8px; background: rgb(23 23 23 / .75); backdrop-filter: blur(8px); white-space: nowrap; }
+.hl-text { display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid rgb(236 236 236 / .1); border-radius: 8px; background: rgb(23 23 23 / .92); white-space: nowrap; }
 .hl-text b { font: 500 13px var(--font-sans); color: #ececec; }
 .hl-text i { font: 400 11px var(--font-mono); font-style: normal; margin-top: 1px; }
 .hl-text i[data-tone="pending"] { color: rgb(236 236 236 / .4); }

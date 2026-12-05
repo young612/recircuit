@@ -165,7 +165,7 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
   useEffect(() => {
     const el = host.current!;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     el.appendChild(renderer.domElement);
@@ -220,8 +220,10 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
     const onMove = (e: PointerEvent) => { pointer.tx = (e.clientX / window.innerWidth) * 2 - 1; pointer.ty = (e.clientY / window.innerHeight) * 2 - 1; };
     window.addEventListener("pointermove", onMove);
 
+    let lw = 1, lhgt = 1; // label layer size, read on resize only (reading it every frame forces layout)
     const size = () => {
       const w = el.clientWidth, h = el.clientHeight;
+      lw = lh.clientWidth; lhgt = lh.clientHeight;
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
@@ -234,9 +236,22 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
     let smooth = 0;
     let raf = 0;
     const tmp = new THREE.Vector3();
+    const tmpA = new THREE.Vector3();
+    const labelIdx = new Map<Part, number>();
+    for (const rig of [phone, mouse]) rig.parts.filter((q) => q.label).forEach((q, i) => labelIdx.set(q, i));
+    const spinners: THREE.Object3D[] = [];
+    mouse.g.traverse((o) => { if (o.userData.spin) spinners.push(o); });
     const clock = new THREE.Clock();
+    // only draw while the hero is on screen and the tab is visible
+    let onScreen = true;
+    const io = new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; if (onScreen && !raf) raf = requestAnimationFrame(loop); });
+    io.observe(el);
+    const onVis = () => { if (!document.hidden && onScreen && !raf) raf = requestAnimationFrame(loop); };
+    document.addEventListener("visibilitychange", onVis);
 
     const loop = () => {
+      raf = 0;
+      if (!onScreen || document.hidden) return; // resumes from the observers above
       const t = clock.getElapsedTime();
       smooth += (progress.current - smooth) * 0.1;
       const p = smooth;
@@ -269,15 +284,15 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
           const el = labelEls.get(part);
           if (!el) return;
           const visible = rig.g.visible && (rig === rigs[devRef.current]);
-          const labIdx = rig.parts.filter((q) => q.label).indexOf(part);
+          const labIdx = labelIdx.get(part) ?? 0;
           const shown = visible ? sstep(0.26 + labIdx * 0.03, 0.36 + labIdx * 0.03, p) * (1 - sstep(0.7, 0.78, p)) : 0;
           el.style.opacity = String(shown);
           if (shown < 0.01) return;
-          const a = (part.anchor ?? new THREE.Vector3()).clone();
+          const a = part.anchor ? tmpA.copy(part.anchor) : tmpA.set(0, 0, 0);
           part.obj.localToWorld(a);
           a.project(camera);
-          const x = (a.x * 0.5 + 0.5) * el.parentElement!.clientWidth;
-          const y = (-a.y * 0.5 + 0.5) * el.parentElement!.clientHeight;
+          const x = (a.x * 0.5 + 0.5) * lw;
+          const y = (-a.y * 0.5 + 0.5) * lhgt;
           el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
           const tested = testT > labIdx / 4;
           const tag = el.querySelector("i")!;
@@ -288,7 +303,7 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
       }
 
       // wheel spins with scroll speed
-      mouse.g.traverse((o) => { if (o.userData.spin) o.rotation.x = -p * 30; });
+      for (const o of spinners) o.rotation.x = -p * 30;
 
       for (const h of [hPhone, hMouse]) {
         (h.lines.material as THREE.LineBasicMaterial).opacity = build * 0.9;
@@ -304,6 +319,8 @@ export function HeroScene({ progress, device }: { progress: MutableRefObject<num
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
       labelEls.forEach((d) => d.remove());
       renderer.dispose();
